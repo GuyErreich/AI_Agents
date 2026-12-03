@@ -86,7 +86,7 @@ One `POST .../pulls/{pr}/reviews` with `commit_id`, `event`, short `body`, and `
 
 Every finding with a resolvable `path` gets an inline review comment on the PR diff.
 
-Write like a concise human reviewer: the issue and, when helpful, the fix shape — not a severity badge wall. A project writing skill wins when present.
+Write like a concise human reviewer: the issue and, when helpful, the fix shape — not a severity badge wall.
 
 **Comment body format:**
 
