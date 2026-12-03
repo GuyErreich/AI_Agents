@@ -2,7 +2,11 @@
 
 Execute a split only after the user explicitly approves the layer plan **and** authorizes **commit** and **push**.
 
-Stacked PRs require GitHub CLI 2.90.0+ and Git 2.20+ (`gh stack`). Users on an older `gh` (for example 2.45, which fails `gh pr edit` with the Projects classic GraphQL sunset error) must upgrade; REST workarounds are unsupported.
+`gh stack` exists only on GitHub CLI 2.90.0+ and Git 2.20+. Check what the local `gh` supports with `gh --version` (and `gh stack --help` before running) instead of assuming it.
+
+- If `gh stack` is present, use it. If it isn't, fall back (see "Fallback when `gh stack` is missing" below): push each layer branch, open chained draft PRs with `gh pr create --draft --base <parent>`, and link them later with `gh stack link` once the CLI supports it.
+- If the consuming repo's `AGENT.md` declares a minimum `gh` version, that minimum rules. Never tell a user their `gh` "must" be upgraded; report what the current `gh` supports and fall back to what works.
+- `gh pr edit` failing with `repository.pullRequest.projectCards` means an old `gh` (Projects classic sunset). The fix is a different `gh`, not a REST workaround.
 
 ## 1. Save a backup ref first
 
