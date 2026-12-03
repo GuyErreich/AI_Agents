@@ -50,6 +50,11 @@
       "description": "Ankyr designer: UI/UX planning with user approach, reasoned hierarchy, and literal screen pictures."
     },
     {
+      "name": "ankyr-writing",
+      "source": "ankyr-writing",
+      "description": "Ankyr writing: bottom-line-first EPIC, MECE, ASD-STE100 plain English, and medium-aware visuals for replies, messages, commits, PRs, and docs."
+    },
+    {
       "name": "ankyr-cpp",
       "source": "ankyr-cpp",
       "description": "Ankyr C++20 language skill and glob rule."

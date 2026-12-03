@@ -1,0 +1,25 @@
+{
+  "name": "ankyr-writing-evals",
+  "private": true,
+  "type": "module",
+  "description": "Agent SDK evals for the ankyr-writing skill: trigger accuracy, output quality per medium, and lift over a baseline agent.",
+  "scripts": {
+    "check": "tsc --noEmit -p .",
+    "validate": "agent-sdk validate --dir with-skill && agent-sdk validate --dir baseline",
+    "list": "agent-sdk eval --dir with-skill --list && agent-sdk eval --dir baseline --list",
+    "eval:with-skill": "agent-sdk eval --dir with-skill --no-stream --artifacts .results/with-skill",
+    "eval:baseline": "agent-sdk eval --dir baseline --no-stream --artifacts .results/baseline",
+    "audit": "npm audit --omit=dev --audit-level=high",
+    "compare": "tsx shared/compare.ts .results/with-skill .results/baseline",
+    "eval": "npm run eval:with-skill; npm run eval:baseline; npm run compare"
+  },
+  "dependencies": {
+    "@grok/agent-sdk": "0.7.6",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "tsx": "^4.20.0",
+    "typescript": "6.0.3"
+  }
+}
