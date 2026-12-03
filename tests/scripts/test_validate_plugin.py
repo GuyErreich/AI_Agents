@@ -76,7 +76,7 @@ def test_library_module_without_pep723_ok(tmp_path: Path) -> None:
     plugin = _minimal_plugin(tmp_path)
     (plugin / "hooks" / "_types.py").write_text("x = 1\n", encoding="utf-8")
     (plugin / "hooks" / "npm_dep_gate.py").write_text(
-        "# /// script\n# requires-python = \">=3.12\"\n# ///\nprint(1)\n",
+        '# /// script\n# requires-python = ">=3.12"\n# ///\nprint(1)\n',
         encoding="utf-8",
     )
     events = {
@@ -90,6 +90,7 @@ def test_library_module_without_pep723_ok(tmp_path: Path) -> None:
 def test_current_tree_validates() -> None:
     """The committed plugin tree must pass manifest validation."""
     assert vp.main() == 0
+
 
 def _write_skill(path: Path, *, name: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -222,3 +223,153 @@ def test_local_skill_claim_passes_when_present(tmp_path: Path) -> None:
     errors: list[str] = []
     validate_plugin.check_local_skill_claims(plugin, [skill, rule], errors)
     assert errors == []
+
+
+def _make_xplugin_tree(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Create core ankyr plus ankyr-git and ankyr-review plugins under tmp_path."""
+    core = tmp_path / "plugins" / "ankyr"
+    _write_skill(
+        core / "skills" / "ankyr-engineering" / "SKILL.md", name="ankyr-engineering"
+    )
+
+    git_plugin = tmp_path / "plugins" / "ankyr-git"
+    _write_skill(git_plugin / "skills" / "ankyr-ci-pr" / "SKILL.md", name="ankyr-ci-pr")
+    _write_skill(
+        git_plugin / "skills" / "ankyr-ci-commit" / "SKILL.md",
+        name="ankyr-ci-commit",
+    )
+
+    review_plugin = tmp_path / "plugins" / "ankyr-review"
+    _write_skill(
+        review_plugin / "skills" / "ankyr-reviewer" / "SKILL.md",
+        name="ankyr-reviewer",
+    )
+    return core, git_plugin, review_plugin
+
+
+def test_cross_plugin_allows_own_and_core_and_prose(tmp_path: Path) -> None:
+    """Own skills, core ankyr skills, and unbackticked prose/emphasis pass."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    (git_plugin / "skills" / "ankyr-ci-pr" / "SKILL.md").write_text(
+        "---\nname: ankyr-ci-pr\ndescription: pr\n---\n"
+        "Follow `ankyr-engineering` and `skills/ankyr-ci-commit/SKILL.md`.\n"
+        "Policy prose: never load ankyr-reviewer or *ankyr-reviewer* across plugins.\n",
+        encoding="utf-8",
+    )
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline={},
+    )
+    assert errors == []
+
+
+def test_cross_plugin_rejects_path_and_backtick_refs(tmp_path: Path) -> None:
+    """Both skills/<name> paths and backticked <name> from other plugins fail."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    (git_plugin / "skills" / "ankyr-ci-pr" / "SKILL.md").write_text(
+        "---\nname: ankyr-ci-pr\ndescription: pr\n---\n"
+        "Load `skills/ankyr-reviewer/SKILL.md` or `ankyr-reviewer`.\n",
+        encoding="utf-8",
+    )
+    (core / "rules").mkdir(parents=True)
+    (core / "rules" / "gate.mdc").write_text(
+        "---\ndescription: gate\n---\nUse `ankyr-ci-commit`.\n",
+        encoding="utf-8",
+    )
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline={},
+    )
+    assert len(errors) == 2
+    assert any("ankyr-ci-pr/SKILL.md: 2" in err for err in errors)
+    assert any("gate.mdc: 1" in err for err in errors)
+
+
+def test_cross_plugin_baseline_exact_passes(tmp_path: Path) -> None:
+    """Exact baseline count passes when loaded from a baseline JSON file."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    target = git_plugin / "skills" / "ankyr-ci-pr" / "SKILL.md"
+    target.write_text(
+        "---\nname: ankyr-ci-pr\ndescription: pr\n---\nUse `ankyr-reviewer`.\n",
+        encoding="utf-8",
+    )
+    baseline_path = tmp_path / "baseline.json"
+    baseline_path.write_text(
+        json.dumps({"plugins/ankyr-git/skills/ankyr-ci-pr/SKILL.md": 1}),
+        encoding="utf-8",
+    )
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline_path=baseline_path,
+    )
+    assert errors == []
+
+
+def test_cross_plugin_baseline_exceeded_fails(tmp_path: Path) -> None:
+    """Adding a cross-plugin reference past baseline fails."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    target = git_plugin / "skills" / "ankyr-ci-pr" / "SKILL.md"
+    target.write_text(
+        "---\nname: ankyr-ci-pr\ndescription: pr\n---\n"
+        "Use `ankyr-reviewer` and `skills/ankyr-reviewer/SKILL.md`.\n",
+        encoding="utf-8",
+    )
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline={"plugins/ankyr-git/skills/ankyr-ci-pr/SKILL.md": 1},
+    )
+    assert any("exceeds baseline 1" in err for err in errors)
+
+
+def test_cross_plugin_ratchet_requires_shrinking_baseline(tmp_path: Path) -> None:
+    """Dropping below baseline or deleting a baselined file asks to shrink baseline."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline={
+            "plugins/ankyr-git/skills/ankyr-ci-pr/SKILL.md": 1,
+            "plugins/ankyr-git/skills/ankyr-deleted/SKILL.md": 2,
+        },
+    )
+    assert len(errors) == 2
+    assert all("shrink the baseline" in err for err in errors)
+
+
+def test_cross_plugin_invalid_baseline_reports_error(tmp_path: Path) -> None:
+    """Missing or malformed baseline JSON reports a clear error."""
+    core, git_plugin, review_plugin = _make_xplugin_tree(tmp_path)
+    missing = tmp_path / "missing.json"
+    errors: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors,
+        repo_root=tmp_path,
+        baseline_path=missing,
+    )
+    assert any("missing" in err for err in errors)
+
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"a.md": 0}), encoding="utf-8")
+    errors2: list[str] = []
+    validate_plugin.check_cross_plugin_skill_refs(
+        [core, git_plugin, review_plugin],
+        errors2,
+        repo_root=tmp_path,
+        baseline_path=bad,
+    )
+    assert any("positive integer" in err for err in errors2)
