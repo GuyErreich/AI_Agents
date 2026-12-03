@@ -1,5 +1,10 @@
 # Visuals Over Text
 
+This is the second half of Karpathy's suggestion: move behind text entirely.
+Ask for diagrams instead of prose, then interactive HTML pages, then explainer
+videos. Use the richest form the target platform renders, and fall back one
+step at a time when it cannot.
+
 A reviewer reads a diagram faster than the paragraph that describes it. When the
 meaning is a sequence, a structure, a comparison, a quantity, or a mechanism,
 show it. Then cut the prose the visual replaced. Pick the richest form the

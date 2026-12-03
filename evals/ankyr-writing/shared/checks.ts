@@ -17,7 +17,7 @@ const FILLER: RegExp[] = [
   /\bin order to\b/i,
   /\bdelve\b/i,
   /\bleverage\b/i,
-  // "seamless" stays in ste100.md's inflated-words list but is ambiguous in
+  // "seamless" stays in ste100-80.md's inflated-words list but is ambiguous in
   // precise UI prose, so the scan does not gate on it.
 ];
 

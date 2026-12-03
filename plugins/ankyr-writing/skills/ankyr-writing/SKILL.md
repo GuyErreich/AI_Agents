@@ -44,7 +44,7 @@ This skill owns the words inside those formats and the choice of form.
 4. **Draft.** EPIC order, adapted to the medium. Load `references/epic-mece.md`
    for any message that asks the reader to act, or when the user supplies raw
    notes.
-5. **Plain English.** Apply `references/ste100.md`. Strict for procedures and
+5. **Plain English.** Apply `references/ste100-80.md`. Strict for procedures and
    instructions; core rules for everything else.
 6. **Check.** Run the self-check below. Fix, then check again.
 
@@ -82,7 +82,7 @@ assume plain Markdown without Mermaid and say so if a visual would have helped.
 | Topic | Reference |
 |---|---|
 | Thought tree, MECE, EPIC, raw-notes transformation, good vs bad example | `references/epic-mece.md` |
-| ASD-STE100 rules for AI output, filler list | `references/ste100.md` |
+| ASD-STE100 rules for AI output, filler list | `references/ste100-80.md` |
 | Visual form by content shape, platform capability matrix, fallbacks | `references/visuals.md` |
 | AI chat reply | `references/media/chat.md` |
 | Slack message | `references/media/slack.md` |
