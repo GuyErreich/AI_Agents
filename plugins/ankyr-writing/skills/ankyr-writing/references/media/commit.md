@@ -6,8 +6,8 @@ The subject line is the bottom line; the body records why.
 **Renders:** plain text. Markdown is shown as literal characters. Lines wrap
 badly past 72 columns.
 
-Prefix and split rules belong to `ankyr-ci-commit` and the PR title conventions
-in `ankyr-ci-pr` if installed. This file governs the words.
+Prefix and commit-split rules belong to the project or the active commit and PR
+workflow. This file governs the words.
 
 ## Shape
 

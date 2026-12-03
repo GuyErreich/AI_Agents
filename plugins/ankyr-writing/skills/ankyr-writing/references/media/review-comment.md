@@ -7,7 +7,7 @@ view and wants to know: what is wrong, why it matters, and what to do.
 Mermaid renders but is rarely worth it in a line comment.
 
 Posting mechanics (pending review, one submission, no status bodies) belong to
-`ankyr-reviewer` `references/pr-comments.md` if installed.
+the active code-review workflow.
 
 ## New comment shape
 

@@ -22,10 +22,10 @@ platform can render.
 Resolve standards project-first (`AGENT.md` chain, project rules, project skills,
 then this plugin if installed). Formats owned elsewhere win over this skill:
 
-- Commit and PR title prefixes, PR body template: `ankyr-ci-commit` and
-  `ankyr-ci-pr` if installed.
-- Review posting mechanics (pending review, one submission): `ankyr-reviewer`
-  `references/pr-comments.md` if installed.
+- Commit and PR title prefixes, PR body templates, and issue templates: owned
+  by the project or the active git and PR workflow.
+- Review posting mechanics (pending review, single submission, inline line
+  comments): owned by the active code-review workflow.
 - Authoring in-chat visuals: the host `visualize` and `canvas` skills when
   available.
 
@@ -97,6 +97,6 @@ Load a reference only when the matching step needs it. Do not preload.
 ## Out of scope
 
 - Commit or PR templates and prefixes, issue workflow, review posting — owned by
-  the skills named in Foundation.
+  the active git and review workflows.
 - Persuasion tricks, fake urgency, or marketing copy.
 - Translation and localization.

@@ -7,7 +7,7 @@ first, and what to ask. Write for that screen.
 lists, images and GIFs by upload, issue and commit links.
 
 Title prefixes, the Summary + Test plan template, and section names belong to
-`ankyr-ci-pr` and `ankyr-ci-issue` if installed. This file governs the words
+the project or the active PR and issue workflow. This file governs the words
 inside them.
 
 ## PR shape
