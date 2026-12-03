@@ -8,7 +8,7 @@ Plugins:
 
 - [`plugins/ankyr`](plugins/ankyr) — core (engineering, hierarchy, quality, always-on floor rules)
 - [`plugins/ankyr-review`](plugins/ankyr-review) — reviewer, PR resolver, improve-code, review loops, subagents, hooks
-- [`plugins/ankyr-git`](plugins/ankyr-git) — worktree, commit, issue, PR, push, release
+- [`plugins/ankyr-git`](plugins/ankyr-git) — worktree, commit, issue, PR, PR clearance (+ `pr-splitter` agent), push, release
 - [`plugins/ankyr-authoring`](plugins/ankyr-authoring) — agent-hierarchy, improvement-protocol
 - [`plugins/ankyr-python`](plugins/ankyr-python) — Python
 - [`plugins/ankyr-node`](plugins/ankyr-node) — TypeScript / JavaScript
@@ -67,7 +67,7 @@ Versioning and promotion use [Action-Semver-Control](https://github.com/GuyErrei
 .cursor-plugin/marketplace.json   # GitHub / team import
 plugins/ankyr/                    # core + floor rules (no hooks/agents)
 plugins/ankyr-review/             # review skills, agents, hooks
-plugins/ankyr-git/                # CI milestone skills
+plugins/ankyr-git/                # CI milestone skills + pr-splitter agent
 plugins/ankyr-authoring/          # agent-hierarchy + improvement-protocol
 plugins/ankyr-python/             # Python skill + rule
 plugins/ankyr-node/               # TypeScript/JavaScript skill + rule
