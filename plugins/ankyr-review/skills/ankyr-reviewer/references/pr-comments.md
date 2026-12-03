@@ -86,7 +86,7 @@ One `POST .../pulls/{pr}/reviews` with `commit_id`, `event`, short `body`, and `
 
 Every finding with a resolvable `path` gets an inline review comment on the PR diff.
 
-Write like a concise human reviewer: the issue and, when helpful, the fix shape — not a severity badge wall.
+Write like a concise human reviewer: the issue and, when helpful, the fix shape — not a severity badge wall. For wording, prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/review-comment.md` if installed.
 
 **Comment body format:**
 

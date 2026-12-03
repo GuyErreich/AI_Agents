@@ -39,4 +39,4 @@ PR creation must **not** create commits or modify repository files. Describe the
    - **Assignee** — pass `--assignee @me` (`@me` is the authenticated `gh` user). If the user named a different assignee, use that login instead of `@me`.
    - Multi-concern branches: use multiple Summary sections when needed; **title** still reflects the dominant change type for squash-merge release notes (`header_only`).
 6. **Verify assignee.** `gh pr view --json assignees,url` — confirm the chosen login is present. If create did not assign, run `gh pr edit <n> --add-assignee @me` (or the named login) and re-check. Report if assignment still fails; do not claim success.
-7. Write complete sentences. Reflect all commits in the branch, not only the most recent. Return the PR URL when done.
+7. Write complete sentences. Reflect all commits in the branch, not only the most recent. For the wording (bottom line first, diagram for flow changes, specific reviewer question), prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/pr-issue.md` if installed. Return the PR URL when done.

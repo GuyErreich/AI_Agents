@@ -106,6 +106,8 @@ Post a threaded reply on every approved thread. Resolution rules:
 
 Never resolve a fix thread while the fix exists only locally.
 
+Lead each reply with the outcome (fixed in `<sha>`, kept by design, deferred to `#<n>`), then the evidence. For wording, prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/review-comment.md` if installed.
+
 ## Step 8 — Re-review
 
 Re-run the loop until the unresolved count is 0. End the session with a brief chat recap: unresolved count, commit SHA(s), push confirmation, and CI status if available.

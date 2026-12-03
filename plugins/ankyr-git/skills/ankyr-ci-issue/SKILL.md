@@ -14,7 +14,7 @@ Resolve standards in this order: the `AGENT.md` chain (leaf → root), then proj
 ## Workflow
 
 1. **Resolve the authenticated user.** `gh api user --jq .login`. If `gh` is not authenticated, stop and say so — do not create the issue.
-2. **Draft the issue.** Title and body in complete sentences. Prefer the repository's `.github/ISSUE_TEMPLATE/` when present; otherwise write a clear problem statement and any needed context.
+2. **Draft the issue.** Title and body in complete sentences. Prefer the repository's `.github/ISSUE_TEMPLATE/` when present; otherwise write a clear problem statement and any needed context. For the wording (impact first, numbered reproduction steps, the decision needed), prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/pr-issue.md` if installed.
 3. **Create the issue:**
 
 ```bash
