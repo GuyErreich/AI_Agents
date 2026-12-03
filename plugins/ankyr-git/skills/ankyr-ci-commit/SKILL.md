@@ -40,7 +40,7 @@ One user “commit” / “commit this” request authorizes the whole planned s
 
 Use the same subject-line prefixes as PR titles — see `skills/ankyr-ci-pr/references/title-conventions.md` (`feat:`, `fix:`, etc.).
 
-For the wording (effect-first subject, why in the body, plain English), prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/commit.md` if installed.
+For the wording, write an effect-first subject, explain the why in the body, and use plain English; a project writing skill wins when present.
 
 ```bash
 git commit -m "$(cat <<'EOF'

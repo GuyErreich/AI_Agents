@@ -106,7 +106,7 @@ Post a threaded reply on every approved thread. Resolution rules:
 
 Never resolve a fix thread while the fix exists only locally.
 
-Lead each reply with the outcome (fixed in `<sha>`, kept by design, deferred to `#<n>`), then the evidence. For wording, prefer the project's writing skill; if none, see the `ankyr-writing` plugin's `skills/ankyr-writing/references/media/review-comment.md` if installed.
+Lead each reply with the outcome (fixed in `<sha>`, kept by design, deferred to `#<n>`), then the evidence; a project writing skill wins when present.
 
 ## Step 8 — Re-review
 
