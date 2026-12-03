@@ -14,6 +14,7 @@ Plugins:
 - [`plugins/ankyr-node`](plugins/ankyr-node) — TypeScript / JavaScript
 - [`plugins/ankyr-web`](plugins/ankyr-web) — UI, UX, React, Three.js
 - [`plugins/ankyr-designer`](plugins/ankyr-designer) — UI/UX design planning (approach, reasons, wireframes)
+- [`plugins/ankyr-writing`](plugins/ankyr-writing) — bottom-line-first writing (EPIC, MECE, ASD-STE100, medium-aware visuals)
 - [`plugins/ankyr-cpp`](plugins/ankyr-cpp) — C++20
 - [`plugins/ankyr-unreal`](plugins/ankyr-unreal) — Unreal Engine 5
 
@@ -31,11 +32,12 @@ ln -sfn "$(pwd)/plugins/ankyr-python" ~/.cursor/plugins/local/ankyr-python
 ln -sfn "$(pwd)/plugins/ankyr-node" ~/.cursor/plugins/local/ankyr-node
 ln -sfn "$(pwd)/plugins/ankyr-web" ~/.cursor/plugins/local/ankyr-web
 ln -sfn "$(pwd)/plugins/ankyr-designer" ~/.cursor/plugins/local/ankyr-designer
+ln -sfn "$(pwd)/plugins/ankyr-writing" ~/.cursor/plugins/local/ankyr-writing
 ln -sfn "$(pwd)/plugins/ankyr-cpp" ~/.cursor/plugins/local/ankyr-cpp
 ln -sfn "$(pwd)/plugins/ankyr-unreal" ~/.cursor/plugins/local/ankyr-unreal
 ```
 
-Reload the Cursor window. The plugins show up as **Ankyr**, **Ankyr Review**, **Ankyr Git**, **Ankyr Authoring**, **Ankyr Python**, **Ankyr Node**, **Ankyr Web**, **Ankyr Designer**, **Ankyr C++**, and **Ankyr Unreal**.
+Reload the Cursor window. The plugins show up as **Ankyr**, **Ankyr Review**, **Ankyr Git**, **Ankyr Authoring**, **Ankyr Python**, **Ankyr Node**, **Ankyr Web**, **Ankyr Designer**, **Ankyr Writing**, **Ankyr C++**, and **Ankyr Unreal**.
 
 ### Team marketplace
 
@@ -73,6 +75,8 @@ plugins/ankyr-python/             # Python skill + rule
 plugins/ankyr-node/               # TypeScript/JavaScript skill + rule
 plugins/ankyr-web/                # UI / UX / React / Three.js
 plugins/ankyr-designer/           # UI/UX design planning (agent + skill)
+plugins/ankyr-writing/            # writing skill + always-on rule
+evals/ankyr-writing/              # Agent SDK evals for the writing skill (not shipped)
 plugins/ankyr-cpp/                # C++20 skill + rule
 plugins/ankyr-unreal/             # Unreal Engine 5 skill + rule
 ```

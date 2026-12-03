@@ -124,13 +124,14 @@ uv run python scripts/bootstrap_github.py --dry-run
 - `plugins/ankyr-node/.cursor-plugin/plugin.json`
 - `plugins/ankyr-web/.cursor-plugin/plugin.json`
 - `plugins/ankyr-designer/.cursor-plugin/plugin.json`
+- `plugins/ankyr-writing/.cursor-plugin/plugin.json`
 - `plugins/ankyr-cpp/.cursor-plugin/plugin.json`
 - `plugins/ankyr-unreal/.cursor-plugin/plugin.json`
 - `.cursor-plugin/marketplace.json`
 
 `uv.lock` is **not** in `version_files`. `lock_sync.ecosystems: [uv]` patches the root package version inside the existing lock to PEP 440 (`1.3.1-dev` becomes `1.3.1.dev0`). The action installs a private `uv` for itself and does not use that binary to re-lock the caller repo. Run `uv lock` when dependencies change; a version-only bump does not need a full re-lock.
 
-`scripts/sync_version.py --check` and `validate_plugin.py` remain local/CI guards if manifests ever drift. All 10 plugin manifests share the `pyproject.toml` version. The GitHub Release tarball attaches `plugins/ankyr` (core) only; the marketplace indexes the git ref for every plugin.
+`scripts/sync_version.py --check` and `validate_plugin.py` remain local/CI guards if manifests ever drift. All 11 plugin manifests share the `pyproject.toml` version. The GitHub Release tarball attaches `plugins/ankyr` (core) only; the marketplace indexes the git ref for every plugin.
 
 ## Migration from `ai-agents`
 
@@ -158,4 +159,3 @@ CI uploads Cobertura XML via `actions/upload-code-coverage`. Land coverage on `m
 ## Public marketplace checklist
 
 Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production stays **manual** (`staging→main` with `auto_promote: false` plus environment reviewer).
-
