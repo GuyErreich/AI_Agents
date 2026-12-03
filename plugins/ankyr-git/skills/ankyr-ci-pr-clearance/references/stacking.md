@@ -2,6 +2,8 @@
 
 Execute a split only after the user explicitly approves the layer plan **and** authorizes **commit** and **push**.
 
+Stacked PRs require GitHub CLI 2.90.0+ and Git 2.20+ (`gh stack`). Users on an older `gh` (for example 2.45, which fails `gh pr edit` with the Projects classic GraphQL sunset error) must upgrade; REST workarounds are unsupported.
+
 ## 1. Save a backup ref first
 
 Before creating layer branches or resetting/checking out files, capture the full current branch state (including any uncommitted changes) in an isolated git ref outside `refs/heads/` and `refs/stash`:
