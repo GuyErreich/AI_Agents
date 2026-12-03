@@ -1,7 +1,7 @@
 {
   "name": "ankyr-git",
   "displayName": "Ankyr Git",
-  "version": "1.6.9-dev",
+  "version": "1.7.0-dev",
   "description": "Ankyr git milestones — worktree, commit, issue, PR, PR clearance, push, release workflows, and pr-splitter subagent. Install with the Ankyr core plugin.",
   "author": {
     "name": "Guy Erreich"
