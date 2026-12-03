@@ -22,7 +22,7 @@
     {
       "name": "ankyr-git",
       "source": "ankyr-git",
-      "description": "Ankyr git milestones: worktree, commit, PR, push, and release workflows."
+      "description": "Ankyr git milestones: worktree, commit, issue, PR, PR clearance, push, and release workflows, plus pr-splitter subagent."
     },
     {
       "name": "ankyr-authoring",
