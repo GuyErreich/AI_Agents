@@ -6,8 +6,11 @@
   var shelves = Array.prototype.slice.call(document.querySelectorAll(".shelf"));
   var form = document.getElementById("find-form");
   var input = document.getElementById("find-input");
-  var radios = Array.prototype.slice.call(
-    document.querySelectorAll('input[name="kind"]')
+  var useRadios = Array.prototype.slice.call(
+    document.querySelectorAll('#find-form input[name="use"]')
+  );
+  var kindRadios = Array.prototype.slice.call(
+    document.querySelectorAll('#panel input[name="kind"]')
   );
   var emptyState = document.getElementById("empty-state");
   var emptyQuery = document.getElementById("empty-query");
@@ -23,6 +26,13 @@
   var lastCard = null;
   var closing = false;
 
+  function checkedValue(radios, fallback) {
+    var checked = radios.filter(function (radio) {
+      return radio.checked;
+    })[0];
+    return checked ? checked.value : fallback;
+  }
+
   function detailFor(card) {
     var slug = card.getAttribute("data-plugin");
     return details.filter(function (section) {
@@ -30,63 +40,37 @@
     })[0];
   }
 
-  function kindText(detail, kind) {
-    var groups = detail.querySelectorAll("dl[data-kind]");
-    var parts = [];
-    Array.prototype.forEach.call(groups, function (dl) {
-      if (kind === "all" || dl.getAttribute("data-kind") === kind) {
-        parts.push(dl.textContent);
-      }
-    });
-    return parts.join(" ").toLowerCase();
-  }
-
-  function countSupplyMatches(detail, kind, query) {
+  function countSupplyMatches(detail, query) {
     if (!detail) {
       return 0;
     }
-    var groups = Array.prototype.slice.call(
-      detail.querySelectorAll("dl[data-kind]")
-    );
     var count = 0;
-    groups.forEach(function (dl) {
-      if (kind !== "all" && dl.getAttribute("data-kind") !== kind) {
-        return;
+    var dts = Array.prototype.slice.call(detail.querySelectorAll("dt"));
+    var dds = Array.prototype.slice.call(detail.querySelectorAll("dd"));
+    dts.forEach(function (dt, index) {
+      var name = dt.textContent.toLowerCase();
+      var desc = dds[index] ? dds[index].textContent.toLowerCase() : "";
+      if (name.indexOf(query) !== -1 || desc.indexOf(query) !== -1) {
+        count += 1;
       }
-      var dts = Array.prototype.slice.call(dl.querySelectorAll("dt"));
-      var dds = Array.prototype.slice.call(dl.querySelectorAll("dd"));
-      dts.forEach(function (dt, i) {
-        var name = dt.textContent.toLowerCase();
-        var desc = dds[i] ? dds[i].textContent.toLowerCase() : "";
-        if (name.indexOf(query) !== -1 || desc.indexOf(query) !== -1) {
-          count += 1;
-        }
-      });
     });
     return count;
   }
 
-  function currentKind() {
-    var checked = radios.filter(function (radio) {
-      return radio.checked;
-    })[0];
-    return checked ? checked.value : "all";
-  }
-
   function applyFilter() {
     var query = input.value.trim().toLowerCase();
-    var kind = currentKind();
+    var use = checkedValue(useRadios, "all");
     var visible = 0;
     cards.forEach(function (card) {
       var detail = detailFor(card);
-      var nameText = card.textContent.toLowerCase();
-      var nameMatch = !query || nameText.indexOf(query) !== -1;
-      var supplyCount = query ? countSupplyMatches(detail, kind, query) : 0;
-      var show = !query && kind === "all" ? true : nameMatch || supplyCount > 0;
+      var nameMatch = !query || card.textContent.toLowerCase().indexOf(query) !== -1;
+      var supplyCount = query ? countSupplyMatches(detail, query) : 0;
+      var shelfOk = use === "all" || card.getAttribute("data-shelf") === use;
+      var show = shelfOk && (nameMatch || supplyCount > 0);
       card.closest("li").hidden = !show;
       var note = card.querySelector(".card-match");
       if (note) {
-        if (show && supplyCount > 0) {
+        if (show && supplyCount > 0 && !nameMatch) {
           note.hidden = false;
           note.textContent =
             supplyCount + (supplyCount === 1 ? " match" : " matches");
@@ -109,26 +93,38 @@
       shelf.hidden = !anyVisible;
     });
     if (visible === 0) {
-      emptyQuery.textContent =
-        query || (kind !== "all" ? kind : "these filters");
+      emptyQuery.textContent = query || use;
       emptyState.hidden = false;
     } else {
       emptyState.hidden = true;
     }
   }
 
+  function applyKind() {
+    var kind = checkedValue(kindRadios, "all");
+    Array.prototype.forEach.call(
+      panelBody.querySelectorAll(".kind-group"),
+      function (group) {
+        group.hidden = kind !== "all" && group.getAttribute("data-kind") !== kind;
+      }
+    );
+  }
+
   if (form) {
     input.addEventListener("input", applyFilter);
-    radios.forEach(function (radio) {
+    useRadios.forEach(function (radio) {
       radio.addEventListener("change", applyFilter);
     });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
     });
   }
+  kindRadios.forEach(function (radio) {
+    radio.addEventListener("change", applyKind);
+  });
   clearButton.addEventListener("click", function () {
     input.value = "";
-    radios.forEach(function (radio) {
+    useRadios.forEach(function (radio) {
       radio.checked = radio.value === "all";
     });
     applyFilter();
@@ -153,6 +149,15 @@
     lastCard = card || lastCard;
     panelBody.innerHTML = "";
     panelBody.appendChild(detail.cloneNode(true));
+    var heading = panelBody.querySelector("h2");
+    if (heading) {
+      heading.id = "panel-title";
+      dialog.setAttribute("aria-labelledby", "panel-title");
+    }
+    kindRadios.forEach(function (radio) {
+      radio.checked = radio.value === "all";
+    });
+    applyKind();
     if (pushHash !== false) {
       setHash(slug);
     }

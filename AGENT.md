@@ -11,7 +11,7 @@ This repository is the Ankyr Cursor plugin family (`ankyr`, `ankyr-review`, `ank
 - Lint: `uv run ruff check plugins/ankyr-review/hooks scripts` — 0 errors required.
 - Format: `uv run ruff format --check plugins/ankyr-review/hooks scripts` — must succeed.
 - Types: `uv run ty check --extra-search-path plugins/ankyr-review/hooks --extra-search-path scripts` — must succeed (Astral ty; CLI extra paths required so PEP 723 entrypoints resolve sibling imports).
-- Tests: `uv run pytest` — must succeed (tests live under repo `tests/`, not inside the shipped plugin).
+- Tests: `uv run pytest` — must succeed (tests live under repo `tests/`, not inside the shipped plugin). Node.js must be on `PATH`; the catalog filter test runs `catalog/catalog.js`.
 - Dependency audit: `uv audit --frozen` — must succeed; remediate with `uv audit --upgrade` when appropriate, then re-check.
 - Release gate (local): `uv run python scripts/release_gate.py` — must succeed before tagging / promote.
 - Secrets: Gitleaks in CI (`secret-scan.yml`); locally `pre-commit run gitleaks --all-files`.

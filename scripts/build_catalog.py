@@ -8,7 +8,7 @@
 Reads the marketplace manifest, each plugin manifest, the frontmatter of every
 skill, rule, and agent, and the plugin hook table, then fills the hand-written
 shell in ``catalog/`` (placeholders for the plugin index and detail sections)
-and writes ``site/index.html`` plus copies of the CSS and JS assets. Nothing is
+and writes ``site/index.html`` plus copies of the CSS, script, and mark. Nothing is
 hand-written per plugin, so the page cannot drift from the tree it was built
 from.
 
@@ -46,7 +46,7 @@ CHANNEL_LABELS: dict[str, str] = {
 }
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
 PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
-ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
+ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js", "mark.svg")
 
 # Shelf order is fixed here; the order of plugins inside a shelf follows the
 # marketplace manifest.
@@ -282,7 +282,8 @@ def _render_grid(plugins: Sequence[Plugin]) -> str:
         for plugin in members:
             cards.append(
                 f'<li><a class="card" href="#{_e(plugin.slug)}"'
-                f' data-plugin="{_e(plugin.slug)}">'
+                f' data-plugin="{_e(plugin.slug)}"'
+                f' data-shelf="{_e(plugin.shelf.lower())}">'
                 f'<span class="card-name">{_e(plugin.display_name)}</span>'
                 f'<span class="card-summary">'
                 f"{_e(first_sentence(plugin.description))}</span>"
@@ -302,13 +303,27 @@ def _render_grid(plugins: Sequence[Plugin]) -> str:
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     if not supplies:
         return ""
+    kind = title.lower()
     rows = "\n".join(
         f"<dt><code>{_e(item.name)}</code></dt><dd>{_e(item.description)}</dd>"
         for item in supplies
     )
     return (
+        f'<div class="kind-group" data-kind="{_e(kind)}">\n'
         f"<h3>{_e(title)}</h3>\n"
-        f'<dl class="supplies" data-kind="{_e(title.lower())}">\n{rows}\n</dl>'
+        f'<dl class="supplies">\n{rows}\n</dl>\n'
+        "</div>"
+    )
+
+
+def _script_supplies(hooks: Sequence[Supply]) -> tuple[Supply, ...]:
+    """One row per hook script, described by the events that call it."""
+    events_by_script: dict[str, list[str]] = {}
+    for hook in hooks:
+        events_by_script.setdefault(hook.description, []).append(hook.name)
+    return tuple(
+        Supply(name=script, description=", ".join(events))
+        for script, events in sorted(events_by_script.items())
     )
 
 
@@ -321,6 +336,7 @@ def _render_plugin(plugin: Plugin) -> str:
             _render_group("Rules", plugin.rules),
             _render_group("Agents", plugin.agents),
             _render_group("Hooks", plugin.hooks),
+            _render_group("Scripts", _script_supplies(plugin.hooks)),
         )
         if group
     )
