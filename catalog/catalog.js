@@ -3,7 +3,6 @@
 
   var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
   var details = Array.prototype.slice.call(document.querySelectorAll(".detail"));
-  var shelves = Array.prototype.slice.call(document.querySelectorAll(".shelf"));
   var form = document.getElementById("find-form");
   var input = document.getElementById("find-input");
   var useRadios = Array.prototype.slice.call(
@@ -13,10 +12,15 @@
     document.querySelectorAll('#panel input[name="kind"]')
   );
   var emptyState = document.getElementById("empty-state");
-  var emptyQuery = document.getElementById("empty-query");
+  var emptyMessage = document.getElementById("empty-message");
   var clearButton = document.getElementById("clear-search");
   var dialog = document.getElementById("panel");
+  var panelTitle = document.getElementById("panel-title");
+  var panelMeta = document.getElementById("panel-meta");
+  var panelDesc = document.getElementById("panel-desc");
+  var panelKinds = document.getElementById("panel-kinds");
   var panelBody = document.getElementById("panel-body");
+  var panelSource = document.getElementById("panel-source");
   var closeButton = document.getElementById("panel-close");
   if (!cards.length || !details.length || !dialog) {
     return;
@@ -31,6 +35,22 @@
       return radio.checked;
     })[0];
     return checked ? checked.value : fallback;
+  }
+
+  function optionLabel(radio) {
+    return radio.closest("label");
+  }
+
+  function optionText(radio) {
+    var text = optionLabel(radio).querySelector(".seg-text");
+    return text ? text.textContent : radio.value;
+  }
+
+  function setOptionCount(radio, count) {
+    var slot = optionLabel(radio).querySelector(".seg-count");
+    if (slot) {
+      slot.textContent = String(count);
+    }
   }
 
   function detailFor(card) {
@@ -57,9 +77,31 @@
     return count;
   }
 
+  function fillUseCounts() {
+    useRadios.forEach(function (radio) {
+      var count = cards.filter(function (card) {
+        return radio.value === "all" || card.getAttribute("data-shelf") === radio.value;
+      }).length;
+      setOptionCount(radio, count);
+    });
+  }
+
+  function emptyText(query, use, useLabel) {
+    if (query && use !== "all") {
+      return 'No plugin matches "' + query + '" in ' + useLabel + ".";
+    }
+    if (query) {
+      return 'No plugin matches "' + query + '".';
+    }
+    return "No plugins in " + useLabel + ".";
+  }
+
   function applyFilter() {
     var query = input.value.trim().toLowerCase();
-    var use = checkedValue(useRadios, "all");
+    var checked = useRadios.filter(function (radio) {
+      return radio.checked;
+    })[0];
+    var use = checked ? checked.value : "all";
     var visible = 0;
     cards.forEach(function (card) {
       var detail = detailFor(card);
@@ -83,17 +125,12 @@
         visible += 1;
       }
     });
-    shelves.forEach(function (shelf) {
-      var anyVisible = Array.prototype.some.call(
-        shelf.querySelectorAll(".card"),
-        function (card) {
-          return !card.closest("li").hidden;
-        }
-      );
-      shelf.hidden = !anyVisible;
-    });
     if (visible === 0) {
-      emptyQuery.textContent = query || use;
+      emptyMessage.textContent = emptyText(
+        input.value.trim(),
+        use,
+        checked ? optionText(checked) : use
+      );
       emptyState.hidden = false;
     } else {
       emptyState.hidden = true;
@@ -108,6 +145,37 @@
         group.hidden = kind !== "all" && group.getAttribute("data-kind") !== kind;
       }
     );
+  }
+
+  function fillKindTabs() {
+    var groups = Array.prototype.slice.call(
+      panelBody.querySelectorAll(".kind-group")
+    );
+    var total = 0;
+    var kinds = 0;
+    kindRadios.forEach(function (radio) {
+      if (radio.value === "all") {
+        return;
+      }
+      var count = 0;
+      groups.forEach(function (group) {
+        if (group.getAttribute("data-kind") === radio.value) {
+          count += group.querySelectorAll("dt").length;
+        }
+      });
+      setOptionCount(radio, count);
+      optionLabel(radio).hidden = count === 0;
+      total += count;
+      if (count > 0) {
+        kinds += 1;
+      }
+    });
+    kindRadios.forEach(function (radio) {
+      if (radio.value === "all") {
+        setOptionCount(radio, total);
+      }
+    });
+    panelKinds.hidden = kinds <= 1;
   }
 
   if (form) {
@@ -139,6 +207,31 @@
     }
   }
 
+  function fillPanel(detail) {
+    var heading = detail.querySelector("h2");
+    var desc = detail.querySelector(".detail-desc");
+    var meta = detail.querySelector(".detail-meta");
+    var source = detail.querySelector(".source a");
+    panelTitle.textContent = heading ? heading.textContent : "";
+    panelDesc.textContent = desc ? desc.textContent : "";
+    panelMeta.textContent = "";
+    if (meta) {
+      Array.prototype.forEach.call(meta.children, function (child) {
+        panelMeta.appendChild(child.cloneNode(true));
+      });
+    }
+    panelBody.textContent = "";
+    Array.prototype.forEach.call(
+      detail.querySelectorAll(".kind-group"),
+      function (group) {
+        panelBody.appendChild(group.cloneNode(true));
+      }
+    );
+    if (source) {
+      panelSource.setAttribute("href", source.getAttribute("href"));
+    }
+  }
+
   function openPanel(slug, card, pushHash) {
     var detail = details.filter(function (section) {
       return section.id === slug;
@@ -147,17 +240,13 @@
       return;
     }
     lastCard = card || lastCard;
-    panelBody.innerHTML = "";
-    panelBody.appendChild(detail.cloneNode(true));
-    var heading = panelBody.querySelector("h2");
-    if (heading) {
-      heading.id = "panel-title";
-      dialog.setAttribute("aria-labelledby", "panel-title");
-    }
+    fillPanel(detail);
     kindRadios.forEach(function (radio) {
       radio.checked = radio.value === "all";
     });
+    fillKindTabs();
     applyKind();
+    panelBody.scrollTop = 0;
     if (pushHash !== false) {
       setHash(slug);
     }
@@ -218,6 +307,7 @@
   }
 
   window.addEventListener("hashchange", syncFromHash);
+  fillUseCounts();
   if (location.hash) {
     syncFromHash();
   }
