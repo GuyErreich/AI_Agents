@@ -7,10 +7,12 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
-import build_catalog as bc
 import pytest
+
+import build_catalog as bc
 
 
 def _write(path: Path, text: str) -> Path:
@@ -144,6 +146,7 @@ def test_grid_cards_name_summarize_and_count() -> None:
         assert f'href="#{plugin.slug}"' in grid
         assert f">{plugin.display_name}</span>" in grid
         assert f'data-plugin="{plugin.slug}"' in grid
+    assert f'data-shelf="{plugin.shelf.lower()}"' in grid
     review = next(p for p in catalog.plugins if p.slug == "ankyr-review")
     assert 'href="#ankyr-review"' in grid
     assert "1 rule · 2 agents · 6 hooks" in grid
@@ -195,6 +198,7 @@ def test_empty_groups_are_omitted_from_page(tmp_path: Path) -> None:
     assert "<h3>Rules</h3>" in page
     assert "<h3>Agents</h3>" not in page
     assert "<h3>Hooks</h3>" not in page
+    assert "<h3>Scripts</h3>" not in page
 
 
 def test_page_escapes_descriptions(tmp_path: Path) -> None:
@@ -230,6 +234,17 @@ def test_empty_marketplace_fails(tmp_path: Path) -> None:
         bc.load_catalog(tmp_path)
 
 
+def test_review_lists_each_hook_script_once() -> None:
+    plugins = bc.render_fragments(bc.load_catalog(bc.REPO_ROOT))["plugins"]
+    review = plugins.split('id="ankyr-review"', 1)[1].split('<section class="detail"', 1)[0]
+    scripts = review.split('data-kind="scripts"', 1)[1]
+
+    assert scripts.count("review_loop_budget") == 1
+    assert "subagentStart" in scripts
+    assert scripts.count(">npm_dep_gate</code>") == 1
+    assert "afterFileEdit, afterShellExecution, stop" in scripts
+
+
 def test_shell_has_placeholders_search_and_dialog() -> None:
     template = (bc.REPO_ROOT / "catalog" / "index.html").read_text(encoding="utf-8")
 
@@ -240,7 +255,12 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'id="plugin-grid"' in template
     assert 'id="plugin-detail"' in template
     assert 'type="search"' in template
-    assert 'name="kind"' in template
+    form, dialog = template.split("<dialog", 1)
+    assert 'name="use"' in form
+    assert 'name="kind"' not in form
+    assert 'name="kind"' in dialog
+    assert 'src="mark.svg"' in template
+    assert "Portable Cursor plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
     assert 'src="catalog.js"' in template
@@ -279,6 +299,17 @@ def test_build_writes_index_and_copies_assets(tmp_path: Path) -> None:
         expected = (bc.REPO_ROOT / "catalog" / asset).read_bytes()
         assert (out / asset).read_bytes() == expected, asset
     assert "prefers-color-scheme" in (out / "styles.css").read_text(encoding="utf-8")
+
+
+def test_catalog_script_filters_shelves_and_window_groups() -> None:
+    script = bc.REPO_ROOT / "tests" / "scripts" / "catalog_filters.test.mjs"
+    completed = subprocess.run(
+        ["node", script],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
 
 
 def test_source_ref_changes_source_url(tmp_path: Path) -> None:

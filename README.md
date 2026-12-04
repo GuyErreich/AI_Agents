@@ -107,7 +107,7 @@ This is a breaking rename of the old single plugin.
 
 ## Validate (local)
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+:
+Requires [uv](https://docs.astral.sh/uv/), Python 3.12+, and Node.js on `PATH`. Pytest runs `catalog/catalog.js`.
 
 ```bash
 uv sync --group dev

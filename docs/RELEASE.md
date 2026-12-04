@@ -144,6 +144,8 @@ This is a breaking rename. Consumers who installed the old single plugin must:
 
 ## Local validation
 
+Requires uv, Python 3.12+, and Node.js on `PATH`. Pytest runs `catalog/catalog.js`.
+
 ```bash
 uv sync --group dev
 uv audit --frozen
