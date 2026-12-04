@@ -1,7 +1,7 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-## [1.8.1-rc] - 04-12-2026
+## [1.8.1] - 04-12-2026
 
 ### Features & Enhancements
 - add PR clearance skill, pr-splitter agent, and cross-plugin reference check (#155)
