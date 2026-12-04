@@ -33,7 +33,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_SRC = REPO_ROOT / "plugins" / "ankyr-review"
 
-SAMPLE_PAYLOADS: dict[str, dict] = {
+SAMPLE_PAYLOADS: dict[str, dict[str, object]] = {
     "review_loop_budget.py": {
         "subagent_type": "pr-reviewer",
         "workspace_roots": [],
@@ -88,7 +88,7 @@ def _run_hook(
     plugin_root: Path,
     workspace: Path,
     command: str,
-    payload: dict,
+    payload: dict[str, object],
     env: dict[str, str],
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
