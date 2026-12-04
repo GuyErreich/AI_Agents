@@ -31,19 +31,20 @@ The constraint is how many hops the agent takes to reach a file, not how deep th
 
 - **`SKILL.md` links directly to every reference.** Never require reading one reference to discover another — chained references risk partial reads.
 - **Folder depth under `references/` is unconstrained.** A subfolder is fine when it carries a real axis and `SKILL.md` routes to its files by name.
-- Cross-skill pointers (`see skills/ankyr-react/references/gsap-patterns.md`) are "see also" hints, not load paths — the owning skill still links its own references directly.
+- Cross-skill pointers inside the same plugin or to core `ankyr` (for example `see skills/ankyr-engineering/references/naming.md`) are "see also" hints, not load paths — the owning skill still links its own references directly.
 
-## No hard cross-skill loads
+## No cross-plugin skill references
 
-Skills must not require another skill file as a hard first step (`## Extends` + `Load skills/<name>/SKILL.md first`). Cursor does not load files across plugins, and a consuming project may already own that capability.
+A plugin may name **only** its own skills or core `ankyr` skills. Both hard first-step loads (`## Extends` + `Load skills/<name>/SKILL.md first`) **and** `"if installed"` pointers, path hints, or handoffs to skills in any other sibling plugin are banned.
 
-- Open with `## Foundation` and a one-line resolution pointer (`AGENT.md` → project rules → project skills → this plugin if installed).
-- Domain orderings (for example react after nodejs) are **preferred if installed**, never required.
-- Cross-skill pointers remain "see also" hints, not load paths.
+**Why:** An agent in a consuming repository cannot reliably know which optional plugins are installed or where they live on disk. Referencing a sibling plugin's skill causes guessed paths, reads of files that do not exist, and silently skipped workflow steps.
+
+- **Inline instead of linking:** Write the minimal behavior or contract the workflow needs directly in the skill, and let Cursor's description-based discovery activate sibling skills on their own.
+- **Same plugin or core only:** Open with `## Foundation` and a one-line resolution pointer (`AGENT.md` → project rules → project skills → this plugin if installed). Within the same plugin or core `ankyr`, skill pointers remain "see also" hints, not load paths.
 
 ## Plugin skill discovery
 
-Plugin skills must live at **one level** under the skills root: `skills/<name>/SKILL.md`, and frontmatter `name` must equal that folder. Cursor's plugin loader discovers each subdirectory of `skills/` that contains `SKILL.md`; nested trees such as `skills/code/languages/python/` do not register. Category grouping belongs in the skill `name` (`ankyr-ci-commit`, `ankyr-agent-hierarchy`), not extra folders.
+Plugin skills must live at **one level** under the skills root: `skills/<name>/SKILL.md`, and frontmatter `name` must equal that folder. Cursor's plugin loader discovers each subdirectory of `skills/` that contains `SKILL.md`; nested trees such as `skills/code/languages/python/` do not register. Category grouping belongs in the skill `name` (`ankyr-hierarchy`, `ankyr-agent-hierarchy`), not extra folders.
 
 ## Invocation
 

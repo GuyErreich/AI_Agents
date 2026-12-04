@@ -29,6 +29,9 @@ type JsonObject = dict[str, JsonValue]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MARKETPLACE_PATH = REPO_ROOT / ".cursor-plugin" / "marketplace.json"
+CROSS_PLUGIN_REFS_BASELINE_PATH = (
+    REPO_ROOT / "scripts" / "cross_plugin_refs_baseline.json"
+)
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 KEBAB = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
 FRONTMATTER_CLOSE = "\n---"
@@ -50,6 +53,10 @@ LOCAL_SKILL_CLAIM_RE = re.compile(
     r"this plugin's `skills/([a-z0-9][a-z0-9.-]*)(?:/SKILL\.md)?`",
     re.IGNORECASE,
 )
+SKILLS_PATH_REF_RE = re.compile(
+    r"(?<![a-z0-9_-])skills/([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)"
+)
+BACKTICK_SKILL_REF_RE = re.compile(r"`([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)`")
 
 # Cursor-documented hook events (plugins reference).
 KNOWN_HOOK_EVENTS = frozenset(
@@ -231,6 +238,144 @@ def check_local_skill_claims(
                     f"{_rel(path)}: claims this plugin's skills/{claimed} "
                     f"but that skill is not in {_rel(plugin_root)}"
                 )
+
+
+def _build_skill_owner_map(plugin_dirs: list[Path]) -> dict[str, str]:
+    """Map each discovered skill folder name to its owning plugin name."""
+    owners: dict[str, str] = {}
+    for plugin_dir in plugin_dirs:
+        skills_dir = plugin_dir / "skills"
+        if not skills_dir.is_dir():
+            continue
+        for child in sorted(skills_dir.iterdir()):
+            if child.is_dir() and (child / "SKILL.md").is_file():
+                owners.setdefault(child.name, plugin_dir.name)
+    return owners
+
+
+def _find_cross_plugin_refs(
+    text: str,
+    plugin_name: str,
+    skill_owners: dict[str, str],
+) -> list[str]:
+    """Return referenced external skill names found via skills/ paths or backticks."""
+    found: list[str] = []
+    for regex in (SKILLS_PATH_REF_RE, BACKTICK_SKILL_REF_RE):
+        for match in regex.finditer(text):
+            skill_name = match.group(1)
+            owner = skill_owners.get(skill_name)
+            if owner is not None and owner not in {plugin_name, "ankyr"}:
+                found.append(skill_name)
+    return found
+
+
+def _load_cross_plugin_baseline(
+    baseline_path: Path,
+    *,
+    repo_root: Path,
+    errors: list[str],
+) -> dict[str, int] | None:
+    """Load per-file cross-plugin reference count baseline JSON."""
+    try:
+        rel_baseline = baseline_path.relative_to(repo_root).as_posix()
+    except ValueError:
+        rel_baseline = baseline_path.as_posix()
+    try:
+        raw = json.loads(baseline_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        errors.append(f"missing {rel_baseline}")
+        return None
+    except json.JSONDecodeError as exc:
+        errors.append(f"invalid JSON {rel_baseline}: {exc}")
+        return None
+    if not isinstance(raw, dict):
+        errors.append(f"{rel_baseline}: root must be an object")
+        return None
+    baseline_raw = cast(dict[object, object], raw)
+    baseline: dict[str, int] = {}
+    for key, value in baseline_raw.items():
+        if (
+            not isinstance(key, str)
+            or isinstance(value, bool)
+            or not isinstance(value, int)
+            or value <= 0
+        ):
+            errors.append(
+                f"{rel_baseline}: entry {key!r} must map to a positive integer"
+            )
+            return None
+        baseline[key] = value
+    return baseline
+
+
+def check_cross_plugin_skill_refs(
+    plugin_dirs: list[Path],
+    errors: list[str],
+    *,
+    repo_root: Path = REPO_ROOT,
+    baseline_path: Path | None = CROSS_PLUGIN_REFS_BASELINE_PATH,
+    baseline: dict[str, int] | None = None,
+) -> None:
+    """Reject cross-plugin skill refs beyond the ratcheting per-file baseline.
+
+    A plugin may name only its own skills or core ``ankyr`` skills.
+    """
+    if baseline is None:
+        if baseline_path is None:
+            resolved_baseline: dict[str, int] = {}
+        else:
+            loaded = _load_cross_plugin_baseline(
+                baseline_path, repo_root=repo_root, errors=errors
+            )
+            if loaded is None:
+                return
+            resolved_baseline = loaded
+    else:
+        resolved_baseline = dict(baseline)
+
+    skill_owners = _build_skill_owner_map(plugin_dirs)
+    seen_files: set[str] = set()
+    for plugin_dir in sorted(plugin_dirs, key=lambda path: path.name):
+        plugin_name = plugin_dir.name
+        for path in sorted(plugin_dir.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in {".md", ".mdc"}:
+                continue
+            try:
+                rel = path.relative_to(repo_root).as_posix()
+            except ValueError:
+                rel = path.as_posix()
+            seen_files.add(rel)
+            refs = _find_cross_plugin_refs(
+                path.read_text(encoding="utf-8"),
+                plugin_name,
+                skill_owners,
+            )
+            actual = len(refs)
+            expected = resolved_baseline.get(rel, 0)
+            if actual > expected:
+                unique = ", ".join(sorted(set(refs)))
+                if expected == 0:
+                    errors.append(
+                        f"{rel}: {actual} cross-plugin skill reference(s) ({unique}) "
+                        "— only own plugin or core 'ankyr' allowed"
+                    )
+                else:
+                    errors.append(
+                        f"{rel}: {actual} cross-plugin skill reference(s) exceeds "
+                        f"baseline {expected} ({unique})"
+                    )
+            elif actual < expected:
+                errors.append(
+                    f"{rel}: {actual} cross-plugin skill reference(s) below "
+                    f"baseline {expected} — shrink the baseline"
+                )
+
+    for rel, expected in sorted(resolved_baseline.items()):
+        if rel not in seen_files:
+            errors.append(
+                f"{rel}: 0 cross-plugin skill reference(s) below "
+                f"baseline {expected} — shrink the baseline"
+            )
 
 
 def check_version_consistency(plugin_root: Path, errors: list[str]) -> None:
@@ -749,6 +894,7 @@ def main() -> int:
         errors.append(f"{_rel(MARKETPLACE_PATH)}: plugins must be a non-empty list")
     else:
         seen_names: set[str] = set()
+        validated_plugin_dirs: list[Path] = []
         for index, entry in enumerate(plugins):
             if not isinstance(entry, dict):
                 errors.append(
@@ -792,7 +938,10 @@ def main() -> int:
                     f"source not found: {source}"
                 )
                 continue
+            validated_plugin_dirs.append(plugin_dir)
             validate_plugin(plugin_dir, errors)
+
+        check_cross_plugin_skill_refs(validated_plugin_dirs, errors)
 
     if errors:
         for item in errors:
