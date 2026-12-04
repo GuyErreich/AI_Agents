@@ -109,10 +109,15 @@ def test_current_tree_every_supply_has_a_description() -> None:
         assert all(item.name and item.description for item in supplies), plugin.slug
 
 
+def _page(catalog: bc.Catalog) -> str:
+    template = (bc.REPO_ROOT / "catalog" / "index.html").read_text(encoding="utf-8")
+    return bc.fill_template(template, bc.render_fragments(catalog))
+
+
 def test_current_tree_page_names_every_plugin_and_review_hooks() -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
 
-    page = bc.render_page(catalog)
+    page = _page(catalog)
 
     for plugin in catalog.plugins:
         assert f">{plugin.display_name}</h2>" in page
@@ -124,7 +129,7 @@ def test_current_tree_page_names_every_plugin_and_review_hooks() -> None:
 
 
 def test_page_marks_first_plugin_current_and_has_one_h1() -> None:
-    page = bc.render_page(bc.load_catalog(bc.REPO_ROOT))
+    page = _page(bc.load_catalog(bc.REPO_ROOT))
 
     assert page.count("<h1>") == 1
     assert page.count('aria-current="page"') == 1
@@ -147,7 +152,7 @@ def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
 
 
 def test_empty_groups_are_omitted_from_page(tmp_path: Path) -> None:
-    page = bc.render_page(bc.load_catalog(_tree(tmp_path)))
+    page = _page(bc.load_catalog(_tree(tmp_path)))
 
     assert "<h3>Skills</h3>" in page
     assert "<h3>Rules</h3>" in page
@@ -158,7 +163,7 @@ def test_empty_groups_are_omitted_from_page(tmp_path: Path) -> None:
 def test_page_escapes_descriptions(tmp_path: Path) -> None:
     root = _tree(tmp_path, skill_description="Uses <script> & more.")
 
-    page = bc.render_page(bc.load_catalog(root))
+    page = _page(bc.load_catalog(root))
 
     assert "Uses &lt;script&gt; &amp; more." in page
     assert "<dd>Uses <script>" not in page
@@ -188,15 +193,49 @@ def test_empty_marketplace_fails(tmp_path: Path) -> None:
         bc.load_catalog(tmp_path)
 
 
-def test_build_writes_index_and_styles(tmp_path: Path) -> None:
+def test_shell_has_three_placeholders_and_one_h1() -> None:
+    template = (bc.REPO_ROOT / "catalog" / "index.html").read_text(encoding="utf-8")
+
+    for name in bc.PLACEHOLDERS:
+        assert template.count(f"<!-- catalog:{name} -->") == 1, name
+    assert template.count("<h1>") == 1
+    assert 'id="plugin-detail"' in template
+    assert 'href="styles.css"' in template
+    assert 'src="catalog.js"' in template
+
+
+def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
+    fragments = bc.render_fragments(bc.load_catalog(bc.REPO_ROOT))
+
+    with pytest.raises(bc.CatalogError, match="expected exactly 1"):
+        bc.fill_template(
+            "<!-- catalog:version -->\n<!-- catalog:version -->", fragments
+        )
+
+    with pytest.raises(bc.CatalogError, match="expected exactly 1"):
+        bc.fill_template("no placeholders", fragments)
+
+    with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
+        bc.fill_template(
+            "<!-- catalog:version -->\n<!-- catalog:index -->\n"
+            "<!-- catalog:plugins -->",
+            {**fragments, "bogus": "x"},
+        )
+
+
+def test_build_writes_index_and_copies_assets(tmp_path: Path) -> None:
     out = tmp_path / "site"
 
     bc.build(bc.REPO_ROOT, out)
 
-    assert (
-        (out / "index.html").read_text(encoding="utf-8").startswith("<!doctype html>")
-    )
-    assert 'href="styles.css"' in (out / "index.html").read_text(encoding="utf-8")
+    index = (out / "index.html").read_text(encoding="utf-8")
+    assert index.startswith("<!doctype html>")
+    assert "catalog:" not in index
+    assert 'href="styles.css"' in index
+    assert 'src="catalog.js"' in index
+    for asset in bc.ASSET_FILES:
+        expected = (bc.REPO_ROOT / "catalog" / asset).read_bytes()
+        assert (out / asset).read_bytes() == expected, asset
     assert "prefers-color-scheme" in (out / "styles.css").read_text(encoding="utf-8")
 
 

@@ -6,12 +6,15 @@
 """Build the static plugin catalog published on GitHub Pages.
 
 Reads the marketplace manifest, each plugin manifest, the frontmatter of every
-skill, rule, and agent, and the plugin hook table, then writes ``index.html`` and
-``styles.css``. Nothing is hand-written per plugin, so the page cannot drift from
-the tree it was built from.
+skill, rule, and agent, and the plugin hook table, then fills the hand-written
+shell in ``catalog/`` (placeholders for the plugin index and detail sections)
+and writes ``site/index.html`` plus copies of the CSS and JS assets. Nothing is
+hand-written per plugin, so the page cannot drift from the tree it was built
+from.
 
 Exit 0 on success. Exit 1 and print the reason when a plugin has no shelf, a
-supply has no description, or the marketplace lists no plugins.
+supply has no description, the marketplace lists no plugins, or a placeholder
+is missing.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import argparse
 import html
 import json
 import re
+import shutil
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -30,15 +34,15 @@ from frontmatter import parse_frontmatter as _parse_frontmatter_impl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "site"
+TEMPLATE_DIR = REPO_ROOT / "catalog"
 MARKETPLACE_REL = Path(".cursor-plugin") / "marketplace.json"
 SOURCE_BRANCH = "dev"
+PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
+PLACEHOLDERS: tuple[str, ...] = ("version", "index", "plugins")
+ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 
 # Shelf order is fixed here; the order of plugins inside a shelf follows the
 # marketplace manifest.
-DESCRIPTION = (
-    "Every Ankyr Cursor plugin and the skills, rules, agents, and hooks "
-    "each one supplies."
-)
 SHELF_ORDER: tuple[str, ...] = ("Core", "Workflow", "Stacks")
 SHELF_BY_PLUGIN: dict[str, str] = {
     "ankyr": "Core",
@@ -307,277 +311,60 @@ def _render_plugin(plugin: Plugin) -> str:
     )
 
 
-def render_page(catalog: Catalog) -> str:
-    """Return the complete ``index.html`` document for ``catalog``."""
+def render_fragments(catalog: Catalog) -> dict[str, str]:
+    """Return placeholder name to escaped markup for the shell template."""
     version = f"v{catalog.version}" if catalog.version else ""
     details = "\n".join(_render_plugin(plugin) for plugin in catalog.plugins)
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ankyr plugin catalog</title>
-<meta name="description" content="{_e(DESCRIPTION)}">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<a class="skip" href="#plugin-detail">Skip to plugin details</a>
-<header class="masthead">
-<h1>Ankyr</h1>
-<p class="version">{_e(version)}</p>
-<p class="lede">Plugins in this repo, and what each one supplies.</p>
-</header>
-<div class="layout">
-{_render_index(catalog.plugins)}
-<main class="detail-pane" id="plugin-detail" tabindex="-1">
-{details}
-</main>
-</div>
-<script>
-{SCRIPT}
-</script>
-</body>
-</html>
-"""
+    return {
+        "version": _e(version),
+        "index": _render_index(catalog.plugins),
+        "plugins": details,
+    }
 
 
-SCRIPT = """(function () {
-  var links = Array.prototype.slice.call(document.querySelectorAll(".index-link"));
-  var panels = Array.prototype.slice.call(document.querySelectorAll(".detail"));
-  if (!panels.length) { return; }
-  function currentId() {
-    var id = decodeURIComponent(location.hash.slice(1));
-    var known = panels.some(function (panel) { return panel.id === id; });
-    return known ? id : panels[0].id;
-  }
-  function show() {
-    var id = currentId();
-    panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
-    links.forEach(function (link) {
-      if (link.getAttribute("href") === "#" + id) {
-        link.setAttribute("aria-current", "page");
-      } else {
-        link.removeAttribute("aria-current");
-      }
-    });
-    return id;
-  }
-  show();
-  window.addEventListener("hashchange", function () {
-    var panel = document.getElementById(show());
-    if (panel) { panel.scrollIntoView(); }
-  });
-})();"""
+def fill_template(template: str, fragments: dict[str, str]) -> str:
+    """Replace each ``<!-- catalog:name -->`` placeholder exactly once.
 
-STYLES = """:root {
-  color-scheme: light dark;
-  --bg: #fafaf9;
-  --fg: #1c1917;
-  --muted: #57534e;
-  --line: #d6d3d1;
-  --panel: #ffffff;
-  --accent: #1d4ed8;
-  --accent-bg: #e0e7ff;
-  --code-bg: #f5f5f4;
-}
+    Raises CatalogError when a placeholder is missing or duplicated, or when
+    a fragment has no placeholder in the template.
+    """
+    found = PLACEHOLDER_RE.findall(template)
+    for name in PLACEHOLDERS:
+        count = found.count(name)
+        if count != 1:
+            raise CatalogError(
+                f"template has {count} <!-- catalog:{name} --> placeholder(s), "
+                "expected exactly 1"
+            )
+        if name not in fragments:
+            raise CatalogError(f"no fragment supplied for placeholder {name!r}")
+    for name in fragments:
+        if name not in PLACEHOLDERS:
+            raise CatalogError(f"no placeholder for fragment {name!r}")
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141413;
-    --fg: #f5f5f4;
-    --muted: #a8a29e;
-    --line: #3a3836;
-    --panel: #1c1b1a;
-    --accent: #93b4ff;
-    --accent-bg: #1e2a4a;
-    --code-bg: #242220;
-  }
-}
+    def _sub(match: re.Match[str]) -> str:
+        return fragments[match.group(1)]
 
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-
-a:focus-visible,
-main:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.skip {
-  position: absolute;
-  left: 0.5rem;
-  top: -4rem;
-  z-index: 10;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.25rem;
-  background: var(--fg);
-  color: var(--bg);
-}
-
-.skip:focus { top: 0.5rem; }
-
-.masthead {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 1.25rem;
-}
-
-.masthead h1 { margin: 0; font-size: 2rem; line-height: 1.1; }
-
-.version {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.lede { grid-column: 1 / -1; margin: 0; color: var(--muted); }
-
-.layout {
-  display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr);
-  align-items: start;
-  gap: 2rem;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 1.25rem 3rem;
-}
-
-.index {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
-  overflow: auto;
-}
-
-.shelf + .shelf { margin-top: 1.25rem; }
-
-.shelf-label {
-  margin: 0 0 0.35rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.shelf ul { margin: 0; padding: 0; list-style: none; }
-
-.index-link {
-  display: block;
-  padding: 0.5rem 0.75rem;
-  border-left: 3px solid transparent;
-  border-radius: 0 0.375rem 0.375rem 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.index-link:hover { background: var(--code-bg); }
-
-.index-link[aria-current="page"] {
-  border-left-color: var(--accent);
-  background: var(--accent-bg);
-}
-
-.index-link[aria-current="page"] .index-name { color: var(--accent); }
-
-.index-name { display: block; font-weight: 600; }
-
-.index-counts { display: block; color: var(--muted); font-size: 0.8125rem; }
-
-.detail {
-  padding: 1.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--panel);
-  scroll-margin-top: 1rem;
-}
-
-.detail + .detail { margin-top: 1.5rem; }
-
-.detail h2 { margin: 0 0 0.25rem; font-size: 1.5rem; line-height: 1.2; }
-
-.detail-desc { margin: 0 0 0.5rem; color: var(--muted); }
-
-.detail h3 {
-  margin: 1.5rem 0 0.5rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.supplies {
-  display: grid;
-  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
-  gap: 0.5rem 1.25rem;
-  margin: 0;
-}
-
-.supplies dt { overflow-wrap: anywhere; }
-
-.supplies dd { margin: 0; }
-
-code {
-  padding: 0.1rem 0.35rem;
-  border-radius: 0.25rem;
-  background: var(--code-bg);
-  font: 0.875em ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.source { margin: 1.5rem 0 0; font-size: 0.875rem; }
-
-.source a { color: var(--accent); }
-
-@media (max-width: 48rem) {
-  .layout { grid-template-columns: 1fr; gap: 1rem; }
-
-  .index {
-    top: 0;
-    z-index: 5;
-    max-height: 40vh;
-    margin: 0 -1.25rem;
-    padding: 0.5rem 1.25rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--bg);
-  }
-
-  .shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
-  .shelf + .shelf { margin-top: 0.25rem; }
-  .shelf-label { margin: 0; }
-  .shelf ul { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-
-  .index-link {
-    padding: 0.4rem 0.85rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-  }
-
-  .index-link[aria-current="page"] { border-color: var(--accent); }
-  .index-counts { display: none; }
-
-  .detail { padding: 1rem; scroll-margin-top: 40vh; }
-  .supplies { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .supplies dd { margin-bottom: 0.75rem; }
-}
-"""
+    return PLACEHOLDER_RE.sub(_sub, template)
 
 
-def build(root: Path, out_dir: Path) -> Catalog:
+def build(root: Path, out_dir: Path, template_dir: Path = TEMPLATE_DIR) -> Catalog:
     """Write the catalog for ``root`` into ``out_dir`` and return what it shows."""
     catalog = load_catalog(root)
+    template_path = template_dir / "index.html"
+    try:
+        template = template_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise CatalogError(f"missing {template_path}") from None
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "index.html").write_text(render_page(catalog), encoding="utf-8")
-    (out_dir / "styles.css").write_text(STYLES, encoding="utf-8")
+    page = fill_template(template, render_fragments(catalog))
+    (out_dir / "index.html").write_text(page, encoding="utf-8")
+    for asset in ASSET_FILES:
+        source = template_dir / asset
+        try:
+            shutil.copyfile(source, out_dir / asset)
+        except FileNotFoundError:
+            raise CatalogError(f"missing {source}") from None
     return catalog
 
 
