@@ -1,7 +1,6 @@
 version: 1.8.3-dev
 source_branch: dev
 target_branch: dev
-target_base_sha: 847649e8bbcbe4626ced892508a077398f2f8dca
-finalized: false
+target_base_sha: b74c5c02075b7526c59f3c8dc48c249a40ed1f45
+finalized: true
 managed_by: auto-semver
-branch_role: release
