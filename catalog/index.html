@@ -20,22 +20,21 @@
 </header>
 
 <form class="find" id="find-form" role="search">
-<label class="find-label" for="find-input">Search</label>
+<label class="visually-hidden" for="find-input">Search plugins</label>
 <input class="find-input" id="find-input" name="q" type="search" autocomplete="off"
-placeholder="Plugin names and what they are for" aria-describedby="find-hint">
-<p class="find-hint" id="find-hint">Search matches plugin names, descriptions, and everything each plugin supplies.</p>
-<fieldset class="kinds">
-<legend class="kinds-label">Use</legend>
-<label><input type="radio" name="use" value="all" checked> All</label>
-<label><input type="radio" name="use" value="core"> Core</label>
-<label><input type="radio" name="use" value="workflow"> Workflow</label>
-<label><input type="radio" name="use" value="stacks"> Stacks</label>
+placeholder="Search plugins and what they ship">
+<fieldset class="seg" id="use-filter">
+<legend class="visually-hidden">Filter by use</legend>
+<label><input type="radio" name="use" value="all" checked><span class="seg-text">All</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="core"><span class="seg-text">Core</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="workflow"><span class="seg-text">Workflow</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="stacks"><span class="seg-text">Stacks</span><span class="seg-count"></span></label>
 </fieldset>
 </form>
 
 <p class="empty" id="empty-state" hidden>
-No plugin supplies "<span id="empty-query"></span>".
-<button type="button" id="clear-search">Clear search</button>
+<span id="empty-message"></span>
+<button type="button" id="clear-search">Clear filters</button>
 </p>
 
 <div class="layout">
@@ -48,20 +47,30 @@ No plugin supplies "<span id="empty-query"></span>".
 <!-- catalog:plugins -->
 </div>
 
-<dialog class="panel" id="panel">
-<div class="panel-bar">
-<button class="panel-close" type="button" id="panel-close">Close</button>
+<dialog class="panel" id="panel" aria-labelledby="panel-title">
+<div class="panel-head">
+<div class="panel-top">
+<h2 class="panel-title" id="panel-title"></h2>
+<button class="panel-close" type="button" id="panel-close" aria-label="Close">
+<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+</button>
 </div>
-<fieldset class="kinds panel-kinds" id="panel-kinds">
-<legend class="kinds-label">Show</legend>
-<label><input type="radio" name="kind" value="all" checked> All</label>
-<label><input type="radio" name="kind" value="skills"> Skills</label>
-<label><input type="radio" name="kind" value="rules"> Rules</label>
-<label><input type="radio" name="kind" value="agents"> Agents</label>
-<label><input type="radio" name="kind" value="hooks"> Hooks</label>
-<label><input type="radio" name="kind" value="scripts"> Scripts</label>
+<p class="detail-meta panel-meta" id="panel-meta"></p>
+<p class="detail-desc panel-desc" id="panel-desc"></p>
+<fieldset class="seg panel-kinds" id="panel-kinds">
+<legend class="visually-hidden">Show</legend>
+<label><input type="radio" name="kind" value="all" checked><span class="seg-text">All</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="skills"><span class="seg-text">Skills</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="rules"><span class="seg-text">Rules</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="agents"><span class="seg-text">Agents</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="hooks"><span class="seg-text">Hooks</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="scripts"><span class="seg-text">Scripts</span><span class="seg-count"></span></label>
 </fieldset>
+</div>
 <div class="panel-body" id="panel-body"></div>
+<div class="panel-foot">
+<a class="button-primary" id="panel-source" href="#">View source on GitHub</a>
+</div>
 </dialog>
 
 <script src="catalog.js" defer></script>

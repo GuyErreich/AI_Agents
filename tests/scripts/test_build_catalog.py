@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -151,10 +152,29 @@ def test_grid_cards_name_summarize_and_count() -> None:
     assert 'href="#ankyr-review"' in grid
     assert "1 rule · 2 agents · 6 hooks" in grid
     assert bc.first_sentence(review.description) in grid
-    positions = [
-        grid.index(f"shelf-{shelf.lower()}") for shelf in bc.SHELF_ORDER if shelf
-    ]
-    assert positions == sorted(positions)
+    for plugin in catalog.plugins:
+        assert f'<span class="tag tag-{plugin.shelf.lower()}">' in grid
+
+
+def test_grid_is_one_flat_list_in_shelf_order() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    grid = bc.render_fragments(catalog)["grid"]
+
+    assert 'class="shelf' not in grid
+    assert grid.count('<ul class="grid"') == 1
+    shelves = re.findall(r'data-shelf="(\w+)"', grid)
+    expected = [shelf.lower() for shelf in bc.SHELF_ORDER]
+    assert shelves == sorted(shelves, key=expected.index)
+    assert len(shelves) == len(catalog.plugins)
+
+
+def test_details_carry_shelf_meta_and_group_counts() -> None:
+    plugins = bc.render_fragments(bc.load_catalog(bc.REPO_ROOT))["plugins"]
+    review = plugins.split('id="ankyr-review"', 1)[1].split('<section class="detail"', 1)[0]
+
+    assert '<p class="detail-meta"><span class="tag tag-workflow">Workflow</span>' in review
+    assert '<span class="group-count">2</span>' in review
+    assert '<span class="group-count">6</span>' in review
 
 
 def test_grid_escapes_card_descriptions() -> None:
@@ -194,11 +214,11 @@ def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
 def test_empty_groups_are_omitted_from_page(tmp_path: Path) -> None:
     page = _page(bc.load_catalog(_tree(tmp_path)))
 
-    assert "<h3>Skills</h3>" in page
-    assert "<h3>Rules</h3>" in page
-    assert "<h3>Agents</h3>" not in page
-    assert "<h3>Hooks</h3>" not in page
-    assert "<h3>Scripts</h3>" not in page
+    assert 'data-kind="skills"' in page
+    assert 'data-kind="rules"' in page
+    assert 'data-kind="agents"' not in page
+    assert 'data-kind="hooks"' not in page
+    assert 'data-kind="scripts"' not in page
 
 
 def test_page_escapes_descriptions(tmp_path: Path) -> None:
@@ -259,6 +279,8 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'name="use"' in form
     assert 'name="kind"' not in form
     assert 'name="kind"' in dialog
+    for slot in ("panel-head", 'id="panel-title"', 'id="panel-source"', 'aria-label="Close"'):
+        assert slot in dialog, slot
     assert 'src="mark.svg"' in template
     assert "Portable Cursor plugins." in template
     assert "<dialog" in template
