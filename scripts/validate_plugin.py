@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from typing import cast
 
+from frontmatter import parse_frontmatter as _parse_frontmatter_impl
+
 type JsonPrimitive = str | int | float | bool | None
 type JsonValue = JsonPrimitive | list["JsonValue"] | dict[str, "JsonValue"]
 type JsonObject = dict[str, JsonValue]
@@ -34,7 +36,6 @@ CROSS_PLUGIN_REFS_BASELINE_PATH = (
 )
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 KEBAB = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
-FRONTMATTER_CLOSE = "\n---"
 VERSION_RE = re.compile(
     r'^version\s*=\s*["\']([^"\']+)["\']\s*$',
     re.MULTILINE,
@@ -105,20 +106,7 @@ def _load_json(path: Path) -> JsonValue:
 
 def _frontmatter(path: Path) -> dict[str, str]:
     """Return simple ``key: value`` pairs from YAML frontmatter."""
-    text = path.read_text(encoding="utf-8")
-    if not text.startswith("---"):
-        return {}
-    close = text.find(FRONTMATTER_CLOSE, 3)
-    if close == -1:
-        return {}
-    fields: dict[str, str] = {}
-    for raw in text[4:close].splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or ":" not in line:
-            continue
-        key, value = line.split(":", 1)
-        fields[key.strip()] = value.strip().strip("\"'")
-    return fields
+    return _parse_frontmatter_impl(path.read_text(encoding="utf-8"))
 
 
 def _rel(path: Path) -> str:
