@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 // Runs catalog/catalog.js against a tiny page and checks the two filters:
-// the main shelf tags, and the kind groups inside the open window.
+// the use tags on the flat grid, and the kind tabs inside the open window.
 // Node has no DOM, so this file supplies only the surface that script uses.
 
 import fs from "node:fs";
@@ -278,89 +278,121 @@ function group(kind, name, description) {
   return block;
 }
 
+// One segmented option: label > radio + text + count slot, as in index.html.
+function option(name, value, text, checked = false) {
+  const label = el("label");
+  const radio = el("input", { attrs: { type: "radio", name }, value, checked });
+  const seg = el("span", { className: "seg-text", text });
+  const count = el("span", { className: "seg-count" });
+  label.appendChild(radio);
+  label.appendChild(seg);
+  label.appendChild(count);
+  return { label, radio, count };
+}
+
+function detail(slug, title, shelf, shelfLabel, description, href, groups) {
+  const section = el("section", { className: "detail", id: slug });
+  section.appendChild(el("h2", { text: title }));
+  const meta = el("p", { className: "detail-meta" });
+  meta.appendChild(el("span", { className: `tag tag-${shelf}`, text: shelfLabel }));
+  meta.appendChild(el("span", { className: "detail-counts", text: "counts" }));
+  section.appendChild(meta);
+  section.appendChild(el("p", { className: "detail-desc", text: description }));
+  for (const block of groups) {
+    section.appendChild(block);
+  }
+  const source = el("p", { className: "source" });
+  source.appendChild(el("a", { attrs: { href }, text: "Source on GitHub" }));
+  section.appendChild(source);
+  return section;
+}
+
 const documentElement = el("html");
 const body = el("body");
 documentElement.appendChild(body);
 
 const form = el("form", { id: "find-form" });
 const input = el("input", { id: "find-input", attrs: { type: "search" } });
-const useAll = el("input", {
-  attrs: { type: "radio", name: "use" },
-  value: "all",
-  checked: true,
-});
-const useCore = el("input", { attrs: { type: "radio", name: "use" }, value: "core" });
-const useWorkflow = el("input", {
-  attrs: { type: "radio", name: "use" },
-  value: "workflow",
-});
-const useStacks = el("input", {
-  attrs: { type: "radio", name: "use" },
-  value: "stacks",
-});
+const useAll = option("use", "all", "All", true);
+const useCore = option("use", "core", "Core");
+const useWorkflow = option("use", "workflow", "Workflow");
+const useStacks = option("use", "stacks", "Stacks");
+const useOptions = [useAll, useCore, useWorkflow, useStacks];
+const useRadios = useOptions.map((item) => item.radio);
 form.appendChild(input);
-form.appendChild(useAll);
-form.appendChild(useCore);
-form.appendChild(useWorkflow);
-form.appendChild(useStacks);
+for (const item of useOptions) {
+  form.appendChild(item.label);
+}
 
 const emptyState = el("p", { id: "empty-state", hidden: true });
-const emptyQuery = el("span", { id: "empty-query" });
-emptyState.appendChild(emptyQuery);
-const clearButton = el("button", { id: "clear-search", text: "Clear search" });
+const emptyMessage = el("span", { id: "empty-message" });
+emptyState.appendChild(emptyMessage);
+const clearButton = el("button", { id: "clear-search", text: "Clear filters" });
 
-const coreShelf = el("section", { className: "shelf" });
-const coreList = el("ul", { className: "grid" });
+const grid = el("ul", { className: "grid" });
 const coreCard = card("ankyr", "core", "Ankyr");
-coreList.appendChild(coreCard);
-coreShelf.appendChild(coreList);
-
-const workflowShelf = el("section", { className: "shelf" });
-const workflowList = el("ul", { className: "grid" });
 const reviewCard = card("ankyr-review", "workflow", "Ankyr Review");
-workflowList.appendChild(reviewCard);
-workflowShelf.appendChild(workflowList);
+grid.appendChild(coreCard);
+grid.appendChild(reviewCard);
 
-const coreDetail = el("section", { className: "detail", id: "ankyr" });
-coreDetail.appendChild(el("h2", { text: "Ankyr" }));
-coreDetail.appendChild(group("skills", "ankyr-hierarchy", "Folder decisions."));
-
-const reviewDetail = el("section", { className: "detail", id: "ankyr-review" });
-reviewDetail.appendChild(el("h2", { text: "Ankyr Review" }));
-reviewDetail.appendChild(group("skills", "ankyr-reviewer", "Review a change."));
-reviewDetail.appendChild(group("hooks", "subagentStart", "review_loop_budget"));
-reviewDetail.appendChild(
-  group("scripts", "review_loop_budget", "script-only-phrase"),
+const coreDetail = detail(
+  "ankyr",
+  "Ankyr",
+  "core",
+  "Core",
+  "Core description.",
+  "https://example.invalid/ankyr",
+  [group("skills", "ankyr-hierarchy", "Folder decisions.")],
+);
+const reviewDetail = detail(
+  "ankyr-review",
+  "Ankyr Review",
+  "workflow",
+  "Workflow",
+  "Review description.",
+  "https://example.invalid/ankyr-review",
+  [
+    group("skills", "ankyr-reviewer", "Review a change."),
+    group("hooks", "subagentStart", "review_loop_budget"),
+    group("scripts", "review_loop_budget", "script-only-phrase"),
+  ],
 );
 
 const dialog = el("dialog", { id: "panel" });
-const closeButton = el("button", { id: "panel-close", text: "Close" });
-const kindAll = el("input", {
-  attrs: { type: "radio", name: "kind" },
-  value: "all",
-  checked: true,
-});
-const kindSkills = el("input", {
-  attrs: { type: "radio", name: "kind" },
-  value: "skills",
-});
-const kindScripts = el("input", {
-  attrs: { type: "radio", name: "kind" },
-  value: "scripts",
-});
+const closeButton = el("button", { id: "panel-close" });
+const panelTitle = el("h2", { id: "panel-title" });
+const panelMeta = el("p", { id: "panel-meta" });
+const panelDesc = el("p", { id: "panel-desc" });
+const kindAll = option("kind", "all", "All", true);
+const kindSkills = option("kind", "skills", "Skills");
+const kindAgents = option("kind", "agents", "Agents");
+const kindHooks = option("kind", "hooks", "Hooks");
+const kindScripts = option("kind", "scripts", "Scripts");
+const kindOptions = [kindAll, kindSkills, kindAgents, kindHooks, kindScripts];
+const kindRadios = kindOptions.map((item) => item.radio);
+const panelKinds = el("fieldset", { id: "panel-kinds" });
+for (const item of kindOptions) {
+  panelKinds.appendChild(item.label);
+}
 const panelBody = el("div", { id: "panel-body" });
-dialog.appendChild(closeButton);
-dialog.appendChild(kindAll);
-dialog.appendChild(kindSkills);
-dialog.appendChild(kindScripts);
-dialog.appendChild(panelBody);
+const panelSource = el("a", { id: "panel-source", attrs: { href: "#" } });
+for (const node of [
+  panelTitle,
+  closeButton,
+  panelMeta,
+  panelDesc,
+  panelKinds,
+  panelBody,
+  panelSource,
+]) {
+  dialog.appendChild(node);
+}
 
 for (const node of [
   form,
   emptyState,
   clearButton,
-  coreShelf,
-  workflowShelf,
+  grid,
   coreDetail,
   reviewDetail,
   dialog,
@@ -424,27 +456,45 @@ function select(radios, value) {
   radios.find((radio) => radio.value === value).dispatch("change");
 }
 
+function shownGroups() {
+  return panelBody
+    .querySelectorAll(".kind-group")
+    .filter((block) => !block.hidden)
+    .map((block) => block.getAttribute("data-kind"));
+}
+
+function visibleTabs() {
+  return kindOptions
+    .filter((item) => !item.label.hidden)
+    .map((item) => `${item.radio.value}:${item.count.textContent}`);
+}
+
+assert(
+  useOptions.map((item) => item.count.textContent).join(",") === "2,1,1,0",
+  `use counts were ${useOptions.map((item) => item.count.textContent).join(",")}`,
+);
 assert(
   visibleCards().join(",") === "ankyr,ankyr-review",
   `expected both cards, saw ${visibleCards().join(",")}`,
 );
 assert(emptyState.hidden, "empty state shows before a filter");
 
-select([useAll, useCore, useWorkflow, useStacks], "workflow");
+select(useRadios, "workflow");
 assert(
   visibleCards().join(",") === "ankyr-review",
   `workflow tag should leave the review card, saw ${visibleCards().join(",")}`,
 );
-assert(coreShelf.hidden, "core shelf should hide when Workflow is selected");
-assert(!workflowShelf.hidden, "workflow shelf should stay while its card matches");
 
-select([useAll, useCore, useWorkflow, useStacks], "stacks");
+select(useRadios, "stacks");
 assert(visibleCards().length === 0, "stacks tag should hide both cards");
 assert(!emptyState.hidden, "empty state should show when Stacks matches nothing");
-assert(emptyQuery.textContent === "stacks", `empty query was ${emptyQuery.textContent}`);
+assert(
+  emptyMessage.textContent === "No plugins in Stacks.",
+  `empty message was ${emptyMessage.textContent}`,
+);
 
 input.value = "script-only-phrase";
-select([useAll, useCore, useWorkflow, useStacks], "all");
+select(useRadios, "all");
 assert(
   visibleCards().join(",") === "ankyr-review",
   `supply search should find the review card, saw ${visibleCards().join(",")}`,
@@ -452,36 +502,59 @@ assert(
 const note = reviewCard.querySelector(".card-match");
 assert(!note.hidden && note.textContent === "1 match", `match note was ${note.textContent}`);
 
-reviewCard.querySelector(".card").dispatch("click");
-assert(dialog.open, "clicking a card should open the window");
-let shown = panelBody
-  .querySelectorAll(".kind-group")
-  .filter((group) => !group.hidden)
-  .map((group) => group.getAttribute("data-kind"));
+select(useRadios, "core");
 assert(
-  shown.join(",") === "skills,hooks,scripts",
-  `window should open on all groups, saw ${shown.join(",")}`,
+  emptyMessage.textContent === 'No plugin matches "script-only-phrase" in Core.',
+  `empty message was ${emptyMessage.textContent}`,
+);
+clearButton.dispatch("click");
+assert(
+  visibleCards().join(",") === "ankyr,ankyr-review" && emptyState.hidden,
+  "clearing should reset search and use filter",
 );
 
-select([kindAll, kindSkills, kindScripts], "scripts");
-shown = panelBody
-  .querySelectorAll(".kind-group")
-  .filter((group) => !group.hidden)
-  .map((group) => group.getAttribute("data-kind"));
-assert(shown.join(",") === "scripts", `scripts filter showed ${shown.join(",")}`);
+coreCard.querySelector(".card").dispatch("click");
+assert(dialog.open, "clicking a card should open the window");
+assert(panelTitle.textContent === "Ankyr", `title was ${panelTitle.textContent}`);
+assert(panelSource.getAttribute("href") === "https://example.invalid/ankyr", "source link");
+assert(panelKinds.hidden, "a plugin with one kind should hide the kind tabs");
 assert(
-  visibleCards().join(",") === "ankyr-review",
+  visibleTabs().join(",") === "all:1,skills:1",
+  `core tabs were ${visibleTabs().join(",")}`,
+);
+
+reviewCard.querySelector(".card").dispatch("click");
+assert(panelTitle.textContent === "Ankyr Review", `title was ${panelTitle.textContent}`);
+assert(panelDesc.textContent === "Review description.", "description should fill");
+assert(
+  panelMeta.textContent === "Workflowcounts",
+  `meta was ${panelMeta.textContent}`,
+);
+assert(
+  panelSource.getAttribute("href") === "https://example.invalid/ankyr-review",
+  "source link should follow the plugin",
+);
+assert(!panelKinds.hidden, "several kinds should show the tabs");
+assert(
+  visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
+  `review tabs were ${visibleTabs().join(",")} (agents tab should hide)`,
+);
+assert(
+  shownGroups().join(",") === "skills,hooks,scripts",
+  `window should open on all groups, saw ${shownGroups().join(",")}`,
+);
+
+select(kindRadios, "scripts");
+assert(shownGroups().join(",") === "scripts", `scripts filter showed ${shownGroups().join(",")}`);
+assert(
+  visibleCards().join(",") === "ankyr,ankyr-review",
   "the window filter should leave the card grid alone",
 );
 
 reviewCard.querySelector(".card").dispatch("click");
-shown = panelBody
-  .querySelectorAll(".kind-group")
-  .filter((group) => !group.hidden)
-  .map((group) => group.getAttribute("data-kind"));
 assert(
-  shown.join(",") === "skills,hooks,scripts",
-  `reopening the window kept the scripts filter, saw ${shown.join(",")}`,
+  shownGroups().join(",") === "skills,hooks,scripts",
+  `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
 );
 
 console.log("catalog filters ok");
