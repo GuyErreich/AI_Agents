@@ -128,12 +128,49 @@ def test_current_tree_page_names_every_plugin_and_review_hooks() -> None:
     assert review.hooks
 
 
-def test_page_marks_first_plugin_current_and_has_one_h1() -> None:
+def test_page_has_one_h1_and_one_card_per_plugin() -> None:
     page = _page(bc.load_catalog(bc.REPO_ROOT))
 
     assert page.count("<h1>") == 1
-    assert page.count('class="index-link" href="#ankyr" aria-current="page"') == 1
+    assert page.count('<a class="card"') == len(bc.load_catalog(bc.REPO_ROOT).plugins)
     assert '<span aria-current="page">Dev</span>' in page
+
+
+def test_grid_cards_name_summarize_and_count() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    grid = bc.render_fragments(catalog)["grid"]
+
+    for plugin in catalog.plugins:
+        assert f'href="#{plugin.slug}"' in grid
+        assert f">{plugin.display_name}</span>" in grid
+        assert f'data-plugin="{plugin.slug}"' in grid
+    review = next(p for p in catalog.plugins if p.slug == "ankyr-review")
+    assert 'href="#ankyr-review"' in grid
+    assert "1 rule · 2 agents · 6 hooks" in grid
+    assert bc.first_sentence(review.description) in grid
+    positions = [
+        grid.index(f"shelf-{shelf.lower()}") for shelf in bc.SHELF_ORDER if shelf
+    ]
+    assert positions == sorted(positions)
+
+
+def test_grid_escapes_card_descriptions() -> None:
+    plugin = bc.Plugin(
+        slug="demo",
+        display_name="Demo",
+        description="Uses <script> & more. Second sentence.",
+        shelf="Core",
+        source_url="https://example.invalid/repo/tree/dev/plugins/demo",
+        skills=(),
+        rules=(),
+        agents=(),
+        hooks=(),
+    )
+
+    grid = bc._render_grid((plugin,))
+
+    assert "Uses &lt;script&gt; &amp; more." in grid
+    assert "<script" not in grid
 
 
 def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
@@ -193,13 +230,18 @@ def test_empty_marketplace_fails(tmp_path: Path) -> None:
         bc.load_catalog(tmp_path)
 
 
-def test_shell_has_three_placeholders_and_one_h1() -> None:
+def test_shell_has_placeholders_search_and_dialog() -> None:
     template = (bc.REPO_ROOT / "catalog" / "index.html").read_text(encoding="utf-8")
 
     for name in bc.PLACEHOLDERS:
         assert template.count(f"<!-- catalog:{name} -->") == 1, name
+    assert "<!-- catalog:index -->" not in template
     assert template.count("<h1>") == 1
+    assert 'id="plugin-grid"' in template
     assert 'id="plugin-detail"' in template
+    assert 'type="search"' in template
+    assert 'name="kind"' in template
+    assert "<dialog" in template
     assert 'href="styles.css"' in template
     assert 'src="catalog.js"' in template
 
@@ -218,7 +260,7 @@ def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
     with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
         bc.fill_template(
             "<!-- catalog:version -->\n<!-- catalog:channels -->\n"
-            "<!-- catalog:index -->\n<!-- catalog:plugins -->",
+            "<!-- catalog:grid -->\n<!-- catalog:plugins -->",
             {**fragments, "bogus": "x"},
         )
 
@@ -230,7 +272,7 @@ def test_build_writes_index_and_copies_assets(tmp_path: Path) -> None:
 
     index = (out / "index.html").read_text(encoding="utf-8")
     assert index.startswith("<!doctype html>")
-    assert "catalog:" not in index
+    assert "<!-- catalog:" not in index
     assert 'href="styles.css"' in index
     assert 'src="catalog.js"' in index
     for asset in bc.ASSET_FILES:

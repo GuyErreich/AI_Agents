@@ -45,7 +45,7 @@ CHANNEL_LABELS: dict[str, str] = {
     "dev": "Dev",
 }
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
-PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "index", "plugins")
+PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 
 # Shelf order is fixed here; the order of plugins inside a shelf follows the
@@ -268,27 +268,35 @@ def _counts(plugin: Plugin) -> str:
     )
 
 
-def _render_index(plugins: Sequence[Plugin]) -> str:
-    shelves: list[str] = []
+def _render_grid(plugins: Sequence[Plugin]) -> str:
+    label_id = "plugins-label"
+    shelves: list[str] = [
+        f'<p class="visually-hidden" id="{label_id}">Plugins by group</p>'
+    ]
     for shelf in SHELF_ORDER:
         members = [plugin for plugin in plugins if plugin.shelf == shelf]
         if not members:
             continue
-        label_id = f"shelf-{shelf.lower()}"
-        items = "\n".join(
-            f'<li><a class="index-link" href="#{_e(plugin.slug)}"'
-            f"{' aria-current="page"' if plugin is plugins[0] else ''}>"
-            f'<span class="index-name">{_e(plugin.display_name)}</span>'
-            f'<span class="index-counts">{_e(_counts(plugin))}</span></a></li>'
-            for plugin in members
-        )
+        heading_id = f"shelf-{shelf.lower()}"
+        cards = []
+        for plugin in members:
+            cards.append(
+                f'<li><a class="card" href="#{_e(plugin.slug)}"'
+                f' data-plugin="{_e(plugin.slug)}">'
+                f'<span class="card-name">{_e(plugin.display_name)}</span>'
+                f'<span class="card-summary">'
+                f"{_e(first_sentence(plugin.description))}</span>"
+                f'<span class="card-counts">{_e(_counts(plugin))}</span>'
+                f'<span class="card-match" hidden></span></a></li>'
+            )
         shelves.append(
-            f'<div class="shelf"><p class="shelf-label" id="{label_id}">{_e(shelf)}</p>'
-            f'<ul aria-labelledby="{label_id}">\n{items}\n</ul></div>'
+            f'<section class="shelf" aria-labelledby="{heading_id}">'
+            f'<h2 class="shelf-label" id="{heading_id}">{_e(shelf)}</h2>'
+            f'<ul class="grid" aria-labelledby="{heading_id}">\n'
+            + "\n".join(cards)
+            + "\n</ul></section>"
         )
-    return (
-        '<nav class="index" aria-label="Plugins">\n' + "\n".join(shelves) + "\n</nav>"
-    )
+    return "\n".join(shelves)
 
 
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
@@ -298,7 +306,10 @@ def _render_group(title: str, supplies: Sequence[Supply]) -> str:
         f"<dt><code>{_e(item.name)}</code></dt><dd>{_e(item.description)}</dd>"
         for item in supplies
     )
-    return f'<h3>{_e(title)}</h3>\n<dl class="supplies">\n{rows}\n</dl>'
+    return (
+        f"<h3>{_e(title)}</h3>\n"
+        f'<dl class="supplies" data-kind="{_e(title.lower())}">\n{rows}\n</dl>'
+    )
 
 
 def _render_plugin(plugin: Plugin) -> str:
@@ -355,7 +366,7 @@ def render_fragments(
     return {
         "version": _e(version),
         "channels": _render_channels(channel),
-        "index": _render_index(catalog.plugins),
+        "grid": _render_grid(catalog.plugins),
         "plugins": details,
     }
 

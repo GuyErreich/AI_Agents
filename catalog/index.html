@@ -8,19 +8,49 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<a class="skip" href="#plugin-detail">Skip to plugin details</a>
+<a class="skip" href="#plugin-grid">Skip to plugin grid</a>
 <header class="masthead">
 <h1>Ankyr</h1>
 <p class="version"><!-- catalog:version --></p>
 <!-- catalog:channels -->
 <p class="lede">Plugins in this repo, and what each one supplies.</p>
 </header>
+
+<form class="find" id="find-form" role="search">
+<label class="find-label" for="find-input">Search</label>
+<input class="find-input" id="find-input" name="q" type="search" autocomplete="off"
+placeholder="skills, rules, agents, hooks…" aria-describedby="find-hint">
+<p class="find-hint" id="find-hint">Search matches plugin names, descriptions, and everything each plugin supplies.</p>
+<fieldset class="kinds">
+<legend class="kinds-label">Kind</legend>
+<label><input type="radio" name="kind" value="all" checked> All</label>
+<label><input type="radio" name="kind" value="skills"> Skills</label>
+<label><input type="radio" name="kind" value="rules"> Rules</label>
+<label><input type="radio" name="kind" value="agents"> Agents</label>
+<label><input type="radio" name="kind" value="hooks"> Hooks</label>
+</fieldset>
+</form>
+
+<p class="empty" id="empty-state" hidden>
+No plugin supplies "<span id="empty-query"></span>".
+<button type="button" id="clear-search">Clear search</button>
+</p>
+
 <div class="layout">
-<!-- catalog:index -->
-<main class="detail-pane" id="plugin-detail" tabindex="-1">
-<!-- catalog:plugins -->
+<main class="grid-pane" id="plugin-grid" tabindex="-1">
+<!-- catalog:grid -->
 </main>
 </div>
+
+<div class="details" id="plugin-detail">
+<!-- catalog:plugins -->
+</div>
+
+<dialog class="panel" id="panel" aria-labelledby="panel-title">
+<button class="panel-close" type="button" id="panel-close">Close</button>
+<div class="panel-body" id="panel-body"></div>
+</dialog>
+
 <script src="catalog.js" defer></script>
 </body>
 </html>
