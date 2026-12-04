@@ -268,36 +268,27 @@ def _counts(plugin: Plugin) -> str:
     )
 
 
+def _tag(shelf: str) -> str:
+    return f'<span class="tag tag-{_e(shelf.lower())}">{_e(shelf)}</span>'
+
+
 def _render_grid(plugins: Sequence[Plugin]) -> str:
-    label_id = "plugins-label"
-    shelves: list[str] = [
-        f'<p class="visually-hidden" id="{label_id}">Plugins by group</p>'
+    ordered = [
+        plugin for shelf in SHELF_ORDER for plugin in plugins if plugin.shelf == shelf
     ]
-    for shelf in SHELF_ORDER:
-        members = [plugin for plugin in plugins if plugin.shelf == shelf]
-        if not members:
-            continue
-        heading_id = f"shelf-{shelf.lower()}"
-        cards = []
-        for plugin in members:
-            cards.append(
-                f'<li><a class="card" href="#{_e(plugin.slug)}"'
-                f' data-plugin="{_e(plugin.slug)}"'
-                f' data-shelf="{_e(plugin.shelf.lower())}">'
-                f'<span class="card-name">{_e(plugin.display_name)}</span>'
-                f'<span class="card-summary">'
-                f"{_e(first_sentence(plugin.description))}</span>"
-                f'<span class="card-counts">{_e(_counts(plugin))}</span>'
-                f'<span class="card-match" hidden></span></a></li>'
-            )
-        shelves.append(
-            f'<section class="shelf" aria-labelledby="{heading_id}">'
-            f'<h2 class="shelf-label" id="{heading_id}">{_e(shelf)}</h2>'
-            f'<ul class="grid" aria-labelledby="{heading_id}">\n'
-            + "\n".join(cards)
-            + "\n</ul></section>"
-        )
-    return "\n".join(shelves)
+    cards = [
+        f'<li><a class="card" href="#{_e(plugin.slug)}"'
+        f' data-plugin="{_e(plugin.slug)}"'
+        f' data-shelf="{_e(plugin.shelf.lower())}">'
+        f'<span class="card-name">{_e(plugin.display_name)}</span>'
+        f'<span class="card-summary">'
+        f"{_e(first_sentence(plugin.description))}</span>"
+        f'<span class="card-foot">{_tag(plugin.shelf)}'
+        f'<span class="card-counts">{_e(_counts(plugin))}</span></span>'
+        f'<span class="card-match" hidden></span></a></li>'
+        for plugin in ordered
+    ]
+    return '<ul class="grid" aria-label="Plugins">\n' + "\n".join(cards) + "\n</ul>"
 
 
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
@@ -310,7 +301,7 @@ def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     )
     return (
         f'<div class="kind-group" data-kind="{_e(kind)}">\n'
-        f"<h3>{_e(title)}</h3>\n"
+        f'<h3>{_e(title)} <span class="group-count">{len(supplies)}</span></h3>\n'
         f'<dl class="supplies">\n{rows}\n</dl>\n'
         "</div>"
     )
@@ -344,6 +335,8 @@ def _render_plugin(plugin: Plugin) -> str:
         f'<section class="detail" id="{_e(plugin.slug)}" '
         f'aria-labelledby="{title_id}">\n'
         f'<h2 id="{title_id}">{_e(plugin.display_name)}</h2>\n'
+        f'<p class="detail-meta">{_tag(plugin.shelf)}'
+        f'<span class="detail-counts">{_e(_counts(plugin))}</span></p>\n'
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
         f"{groups}\n"
         f'<p class="source"><a href="{_e(plugin.source_url)}">'
