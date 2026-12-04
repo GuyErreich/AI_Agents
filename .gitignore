@@ -14,3 +14,4 @@ evals/**/node_modules/
 evals/**/.results/
 evals/**/.agent-serve/
 evals/**/memory/
+site/

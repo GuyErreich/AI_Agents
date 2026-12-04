@@ -4,6 +4,8 @@ Portable [Cursor](https://cursor.com) plugins: skills, rules, subagents, and rev
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
 
+Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. Published from `dev` by `.github/workflows/pages.yml`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
+
 Plugins:
 
 - [`plugins/ankyr`](plugins/ankyr) — core (engineering, hierarchy, quality, always-on floor rules)
@@ -112,6 +114,7 @@ uv sync --group dev
 uv audit --frozen
 uv run python scripts/sync_version.py --check
 uv run python scripts/validate_plugin.py
+uv run python scripts/build_catalog.py   # writes site/ (gitignored); open site/index.html
 uv run ruff check plugins/ankyr-review/hooks scripts
 uv run ruff format --check scripts
 uv run pytest

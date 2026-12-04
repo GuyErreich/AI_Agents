@@ -206,6 +206,25 @@ def test_local_skill_claim_fails_when_missing(tmp_path: Path) -> None:
     assert any("ankyr-reviewer" in item and "not in" in item for item in errors)
 
 
+def test_frontmatter_reads_folded_block_scalar(tmp_path: Path) -> None:
+    """A ``description: >-`` block folds to one line, not the literal marker."""
+    skill = tmp_path / "designer" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text(
+        "---\nname: designer\ndescription: >-\n"
+        "  Plans screens the way a designer works: what the person came to\n"
+        "  finish, and a literal picture of the result.\n---\n# Test\n",
+        encoding="utf-8",
+    )
+
+    meta = validate_plugin._frontmatter(skill)
+
+    assert meta["description"] == (
+        "Plans screens the way a designer works: what the person came to "
+        "finish, and a literal picture of the result."
+    )
+
+
 def test_local_skill_claim_passes_when_present(tmp_path: Path) -> None:
     """this plugin's skills/X is fine when X lives in the same plugin."""
     plugin = tmp_path / "plugin"
