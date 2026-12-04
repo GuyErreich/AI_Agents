@@ -1,7 +1,6 @@
 version: 1.8.1-dev
 source_branch: dev
 target_branch: dev
-target_base_sha: 185b318c70868dc1c01b467fda03988b3ddb2f17
-finalized: false
+target_base_sha: 495e90a2e5ebba3d8fad40700d634fe9ac59dc8d
+finalized: true
 managed_by: auto-semver
-branch_role: release
