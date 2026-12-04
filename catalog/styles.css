@@ -70,6 +70,15 @@ main:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.channels {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.channels a { color: var(--accent); }
+
 .lede { grid-column: 1 / -1; margin: 0; color: var(--muted); }
 
 .layout {
