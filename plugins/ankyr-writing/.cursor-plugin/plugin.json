@@ -1,7 +1,7 @@
 {
   "name": "ankyr-writing",
   "displayName": "Ankyr Writing",
-  "version": "1.9.0-dev",
+  "version": "1.10.0-dev",
   "description": "Ankyr writing — bottom-line-first EPIC structure, MECE thought trees, ASD-STE100 plain English, and medium-aware visuals for AI replies, Slack, commits, PRs, review comments, email, and docs. Install with the Ankyr core plugin.",
   "author": {
     "name": "Guy Erreich"
