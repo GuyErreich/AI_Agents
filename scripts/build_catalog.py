@@ -36,9 +36,16 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "site"
 TEMPLATE_DIR = REPO_ROOT / "catalog"
 MARKETPLACE_REL = Path(".cursor-plugin") / "marketplace.json"
-SOURCE_BRANCH = "dev"
+DEFAULT_SOURCE_REF = "dev"
+DEFAULT_CHANNEL = "dev"
+CHANNEL_ORDER: tuple[str, ...] = ("production", "staging", "dev")
+CHANNEL_LABELS: dict[str, str] = {
+    "production": "Production",
+    "staging": "Staging",
+    "dev": "Dev",
+}
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
-PLACEHOLDERS: tuple[str, ...] = ("version", "index", "plugins")
+PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "index", "plugins")
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 
 # Shelf order is fixed here; the order of plugins inside a shelf follows the
@@ -193,7 +200,12 @@ def _load_hooks(
     return tuple(hooks)
 
 
-def _load_plugin(entry: dict[str, object], plugin_root: Path, root: Path) -> Plugin:
+def _load_plugin(
+    entry: dict[str, object],
+    plugin_root: Path,
+    root: Path,
+    source_ref: str = DEFAULT_SOURCE_REF,
+) -> Plugin:
     slug = _text(entry.get("name"))
     source = _text(entry.get("source"))
     if not slug or not source:
@@ -209,7 +221,7 @@ def _load_plugin(entry: dict[str, object], plugin_root: Path, root: Path) -> Plu
         display_name=_text(manifest.get("displayName")) or slug,
         description=_text(manifest.get("description")),
         shelf=shelf,
-        source_url=f"{repository}/tree/{SOURCE_BRANCH}/plugins/{source}",
+        source_url=f"{repository}/tree/{source_ref}/plugins/{source}",
         skills=_load_skills(plugin_dir, root),
         rules=_load_rules(plugin_dir, root),
         agents=_load_agents(plugin_dir, root),
@@ -217,7 +229,9 @@ def _load_plugin(entry: dict[str, object], plugin_root: Path, root: Path) -> Plu
     )
 
 
-def load_catalog(root: Path = REPO_ROOT) -> Catalog:
+def load_catalog(
+    root: Path = REPO_ROOT, source_ref: str = DEFAULT_SOURCE_REF
+) -> Catalog:
     """Read the marketplace under ``root`` and return every plugin it lists."""
     marketplace = _load_object(root / MARKETPLACE_REL, root)
     raw_metadata = marketplace.get("metadata")
@@ -227,7 +241,7 @@ def load_catalog(root: Path = REPO_ROOT) -> Catalog:
     if not isinstance(entries, list) or not entries:
         raise CatalogError(f"{MARKETPLACE_REL.as_posix()}: no plugins listed")
     plugins = tuple(
-        _load_plugin(entry, plugin_root, root)
+        _load_plugin(entry, plugin_root, root, source_ref)
         for entry in entries
         if isinstance(entry, dict)
     )
@@ -311,12 +325,36 @@ def _render_plugin(plugin: Plugin) -> str:
     )
 
 
-def render_fragments(catalog: Catalog) -> dict[str, str]:
+def _channel_href(current: str, target: str) -> str:
+    if target == "production":
+        return "./" if current == "production" else "../"
+    if current == "production":
+        return f"{target}/"
+    return f"../{target}/"
+
+
+def _render_channels(channel: str) -> str:
+    if channel not in CHANNEL_ORDER:
+        raise CatalogError(f"unknown channel {channel!r}")
+    parts: list[str] = []
+    for name in CHANNEL_ORDER:
+        label = _e(CHANNEL_LABELS[name])
+        if name == channel:
+            parts.append(f'<span aria-current="page">{label}</span>')
+        else:
+            parts.append(f'<a href="{_e(_channel_href(channel, name))}">{label}</a>')
+    return '<p class="channels">' + " · ".join(parts) + "</p>"
+
+
+def render_fragments(
+    catalog: Catalog, channel: str = DEFAULT_CHANNEL
+) -> dict[str, str]:
     """Return placeholder name to escaped markup for the shell template."""
     version = f"v{catalog.version}" if catalog.version else ""
     details = "\n".join(_render_plugin(plugin) for plugin in catalog.plugins)
     return {
         "version": _e(version),
+        "channels": _render_channels(channel),
         "index": _render_index(catalog.plugins),
         "plugins": details,
     }
@@ -348,16 +386,22 @@ def fill_template(template: str, fragments: dict[str, str]) -> str:
     return PLACEHOLDER_RE.sub(_sub, template)
 
 
-def build(root: Path, out_dir: Path, template_dir: Path = TEMPLATE_DIR) -> Catalog:
+def build(
+    root: Path,
+    out_dir: Path,
+    template_dir: Path = TEMPLATE_DIR,
+    source_ref: str = DEFAULT_SOURCE_REF,
+    channel: str = DEFAULT_CHANNEL,
+) -> Catalog:
     """Write the catalog for ``root`` into ``out_dir`` and return what it shows."""
-    catalog = load_catalog(root)
+    catalog = load_catalog(root, source_ref)
     template_path = template_dir / "index.html"
     try:
         template = template_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise CatalogError(f"missing {template_path}") from None
     out_dir.mkdir(parents=True, exist_ok=True)
-    page = fill_template(template, render_fragments(catalog))
+    page = fill_template(template, render_fragments(catalog, channel))
     (out_dir / "index.html").write_text(page, encoding="utf-8")
     for asset in ASSET_FILES:
         source = template_dir / asset
@@ -372,9 +416,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Build the catalog site. Return a process exit code."""
     parser = argparse.ArgumentParser(description="Build the plugin catalog site.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=REPO_ROOT,
+        help="data tree to read the marketplace and plugins from",
+    )
+    parser.add_argument(
+        "--source-ref",
+        default=DEFAULT_SOURCE_REF,
+        help="git ref used in 'Source on GitHub' links",
+    )
+    parser.add_argument(
+        "--channel",
+        choices=CHANNEL_ORDER,
+        default=DEFAULT_CHANNEL,
+        help="release channel this build is for",
+    )
     args = parser.parse_args(argv)
     try:
-        catalog = build(REPO_ROOT, args.out)
+        catalog = build(
+            args.root, args.out, source_ref=args.source_ref, channel=args.channel
+        )
     except CatalogError as exc:
         print(exc, file=sys.stderr)
         return 1

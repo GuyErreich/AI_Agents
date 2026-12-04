@@ -132,8 +132,8 @@ def test_page_marks_first_plugin_current_and_has_one_h1() -> None:
     page = _page(bc.load_catalog(bc.REPO_ROOT))
 
     assert page.count("<h1>") == 1
-    assert page.count('aria-current="page"') == 1
-    assert 'class="index-link" href="#ankyr" aria-current="page"' in page
+    assert page.count('class="index-link" href="#ankyr" aria-current="page"') == 1
+    assert '<span aria-current="page">Dev</span>' in page
 
 
 def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
@@ -217,8 +217,8 @@ def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
 
     with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
         bc.fill_template(
-            "<!-- catalog:version -->\n<!-- catalog:index -->\n"
-            "<!-- catalog:plugins -->",
+            "<!-- catalog:version -->\n<!-- catalog:channels -->\n"
+            "<!-- catalog:index -->\n<!-- catalog:plugins -->",
             {**fragments, "bogus": "x"},
         )
 
@@ -237,6 +237,62 @@ def test_build_writes_index_and_copies_assets(tmp_path: Path) -> None:
         expected = (bc.REPO_ROOT / "catalog" / asset).read_bytes()
         assert (out / asset).read_bytes() == expected, asset
     assert "prefers-color-scheme" in (out / "styles.css").read_text(encoding="utf-8")
+
+
+def test_source_ref_changes_source_url(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+
+    catalog = bc.load_catalog(root, "staging")
+
+    (plugin,) = catalog.plugins
+    assert plugin.source_url == (
+        "https://github.com/example/repo/tree/staging/plugins/ankyr"
+    )
+
+
+def test_channels_fragment_links_with_depth_prefixes() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+
+    production = bc.render_fragments(catalog, "production")["channels"]
+    assert '<span aria-current="page">Production</span>' in production
+    assert '<a href="staging/">Staging</a>' in production
+    assert '<a href="dev/">Dev</a>' in production
+
+    staging = bc.render_fragments(catalog, "staging")["channels"]
+    assert '<span aria-current="page">Staging</span>' in staging
+    assert '<a href="../">Production</a>' in staging
+    assert '<a href="../dev/">Dev</a>' in staging
+    assert 'href="./"' not in staging
+
+    dev = bc.render_fragments(catalog, "dev")["channels"]
+    assert '<span aria-current="page">Dev</span>' in dev
+    assert '<a href="../staging/">Staging</a>' in dev
+
+
+def test_build_uses_root_for_data_and_template_for_assets(
+    tmp_path: Path,
+) -> None:
+    root = _tree(tmp_path)
+
+    bc.build(root, tmp_path / "site", source_ref="staging", channel="staging")
+
+    index = (tmp_path / "site" / "index.html").read_text(encoding="utf-8")
+    assert "/tree/staging/plugins/ankyr" in index
+    assert '<span aria-current="page">Staging</span>' in index
+    assert (tmp_path / "site" / "styles.css").is_file()
+    assert (tmp_path / "site" / "catalog.js").is_file()
+
+
+def test_unknown_channel_is_rejected() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+
+    with pytest.raises(bc.CatalogError, match="unknown channel"):
+        bc.render_fragments(catalog, "preview")
+
+
+def test_bad_channel_flag_exits(tmp_path: Path) -> None:
+    with pytest.raises(SystemExit):
+        bc.main(["--out", str(tmp_path / "site"), "--channel", "preview"])
 
 
 def test_main_returns_one_and_prints_reason_on_error(
