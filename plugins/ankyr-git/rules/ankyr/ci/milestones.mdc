@@ -13,6 +13,7 @@ When the user asks to start new work, commit, open an issue, open a PR, push, or
 | Create / switch branch | `skills/ankyr-ci-worktree/SKILL.md` (`references/branch-naming.md`) |
 | Commit | `skills/ankyr-ci-commit/SKILL.md` |
 | Open / create an issue | `skills/ankyr-ci-issue/SKILL.md` |
+| Clear / size-check / split a PR | `skills/ankyr-ci-pr-clearance/SKILL.md` |
 | Open / create a PR | `skills/ankyr-ci-pr/SKILL.md` |
 | Update an existing PR body | `skills/ankyr-ci-pr/SKILL.md` (`references/body-refresh.md`) |
 | Push | `skills/ankyr-ci-push/SKILL.md` |

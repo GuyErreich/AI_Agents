@@ -1,10 +1,11 @@
 # Workspace Agent Notes
 
-This repository is the Ankyr Cursor plugin family (`ankyr`, `ankyr-review`, `ankyr-git`, `ankyr-authoring`, `ankyr-python`, `ankyr-node`, `ankyr-web`, `ankyr-designer`, `ankyr-cpp`, `ankyr-unreal`). Consuming apps keep only a project overlay (`.cursor/skills/project/**`, `.cursor/rules/project/**`, `AGENT.md`).
+This repository is the Ankyr Cursor plugin family (`ankyr`, `ankyr-review`, `ankyr-git`, `ankyr-authoring`, `ankyr-python`, `ankyr-node`, `ankyr-web`, `ankyr-designer`, `ankyr-writing`, `ankyr-cpp`, `ankyr-unreal`). Consuming apps keep only a project overlay (`.cursor/skills/project/**`, `.cursor/rules/project/**`, `AGENT.md`).
 
 ## Validate
 
 - Base branch for branch/PR diffs: `dev` (feature work). Production consumers track `main`; staging tracks `staging`.
+- Toolchain: GitHub CLI 2.90.0+ and Git 2.20+ are required for stacked PRs (`gh stack`). CI and milestone skills read this requirement. Upgrade `gh` before running `ankyr-ci-pr-clearance`; do not work around an old CLI with REST calls.
 - Plugin manifests: `uv run python scripts/validate_plugin.py` — must succeed.
 - Version sync: `uv run python scripts/sync_version.py --check` — must succeed (JSONs match `pyproject.toml`; ASC bumps them via `version_files`).
 - Lint: `uv run ruff check plugins/ankyr-review/hooks scripts` — 0 errors required.

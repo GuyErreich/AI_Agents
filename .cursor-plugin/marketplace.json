@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Ankyr \u2014 portable Cursor agent skills, rules, subagents, and review-loop hooks. Project standards first; plugin defaults as fallback.",
-    "version": "1.6.9-rc",
+    "version": "1.8.1-rc",
     "pluginRoot": "plugins"
   },
   "plugins": [
@@ -22,7 +22,7 @@
     {
       "name": "ankyr-git",
       "source": "ankyr-git",
-      "description": "Ankyr git milestones: worktree, commit, PR, push, and release workflows."
+      "description": "Ankyr git milestones: worktree, commit, issue, PR, PR clearance, push, and release workflows, plus pr-splitter subagent."
     },
     {
       "name": "ankyr-authoring",
@@ -48,6 +48,11 @@
       "name": "ankyr-designer",
       "source": "ankyr-designer",
       "description": "Ankyr designer: UI/UX planning with user approach, reasoned hierarchy, and literal screen pictures."
+    },
+    {
+      "name": "ankyr-writing",
+      "source": "ankyr-writing",
+      "description": "Ankyr writing: bottom-line-first EPIC, MECE, ASD-STE100 plain English, and medium-aware visuals for replies, messages, commits, PRs, and docs."
     },
     {
       "name": "ankyr-cpp",

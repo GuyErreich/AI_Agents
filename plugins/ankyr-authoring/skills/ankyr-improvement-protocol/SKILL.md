@@ -47,7 +47,7 @@ or one or more flags using the template below.
 
 ## Process
 
-1. **Flag** explicitly with context (mandatory block above)
+1. **Flag** explicitly with context (mandatory block above). Before proposing a pointer to another skill, confirm the target lives in the **same plugin** or core **`ankyr`**; otherwise **inline** the minimal guidance instead.
 2. **Ask:** implement now, parallel session (recommended), or skip
 3. **Parallel session:** read target file, draft, implement, validate, report back
 4. Main session continues uninterrupted
@@ -84,7 +84,7 @@ or one or more flags using the template below.
 | Agent entry | `<repo>/AGENTS.md`, `AGENT.md` chain |
 | CI only | `.github/workflows/` (not agent context) |
 
-Keep portable plugin skills free of project paths and commands. Project-specific guidance belongs in `project/**` or the repo `AGENT.md` chain.
+Keep portable plugin skills free of project paths, project commands, and cross-plugin skill pointers (a plugin may name only its own skills or core `ankyr` skills — inline minimal guidance rather than pointing to another plugin). Project-specific guidance belongs in `project/**` or the repo `AGENT.md` chain.
 
 ## Portable vs project (quick rule)
 

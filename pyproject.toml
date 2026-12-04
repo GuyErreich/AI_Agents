@@ -1,6 +1,6 @@
 [project]
 name = "ai-agents"
-version = "1.6.9-rc"
+version = "1.8.1-rc"
 description = "Cursor plugin — portable agent skills, rules, and review-loop hooks."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -8,12 +8,12 @@ license = { text = "MIT" }
 
 [dependency-groups]
 dev = [
-    "pytest>=8.0",
+    "pytest>=9.2.0",
     "pytest-cov>=5.0",
-    "pytest-mock>=3.14",
-    "pyfakefs>=5.6",
-    "ruff>=0.17.0",
-    "ty>=0.0.86",
+    "pytest-mock>=3.17.0",
+    "pyfakefs>=6.3.2",
+    "ruff>=0.17.6",
+    "ty>=1.0",
 ]
 
 [tool.ruff]
@@ -40,7 +40,7 @@ extra-paths = ["plugins/ankyr-review/hooks", "scripts"]
 dynamic-function-decorator-return = "error"
 missing-type-argument = "error"
 possibly-unresolved-reference = "warn"
-unsound-return-statement = "error"
+unsound-return = "error"
 
 [tool.ty.src]
 include = ["plugins/ankyr-review/hooks", "scripts"]
