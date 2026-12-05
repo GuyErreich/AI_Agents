@@ -1,6 +1,85 @@
 (function () {
   document.documentElement.classList.add("js");
 
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var addMarketplace = document.getElementById("add-marketplace");
+  var installDialog = document.getElementById("install");
+  var installClose = document.getElementById("install-close");
+  var installStatus = document.getElementById("install-status");
+  var installRepoUrl = document.getElementById("install-repo-url");
+  var installClosing = false;
+
+  function requestInstallClose() {
+    if (!installDialog || !installDialog.open || installClosing) {
+      return;
+    }
+    installClosing = true;
+    installDialog.classList.add("closing");
+    var delay = reduced ? 0 : 180;
+    window.setTimeout(function () {
+      installDialog.close();
+      installDialog.classList.remove("closing");
+      installClosing = false;
+    }, delay);
+  }
+
+  function openInstall() {
+    if (!addMarketplace || !installDialog) {
+      return;
+    }
+    var repo = addMarketplace.getAttribute("data-repo") || "";
+    if (installRepoUrl) {
+      installRepoUrl.textContent = repo;
+    }
+    if (installStatus) {
+      installStatus.textContent = "Copying repo URL…";
+    }
+    if (!installDialog.open) {
+      installDialog.showModal();
+    }
+    if (installClose) {
+      installClose.focus();
+    }
+    if (repo && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(repo).then(
+        function () {
+          if (installStatus) {
+            installStatus.textContent = "Repo URL copied. Paste it in Import from Repo.";
+          }
+        },
+        function () {
+          if (installStatus) {
+            installStatus.textContent =
+              "Copy failed. Select the repo URL below and copy it.";
+          }
+        }
+      );
+    } else if (installStatus) {
+      installStatus.textContent =
+        "Select the repo URL below and copy it, then paste in Import from Repo.";
+    }
+  }
+
+  if (addMarketplace && installDialog) {
+    addMarketplace.addEventListener("click", openInstall);
+    if (installClose) {
+      installClose.addEventListener("click", requestInstallClose);
+    }
+    installDialog.addEventListener("click", function (event) {
+      if (event.target === installDialog) {
+        requestInstallClose();
+      }
+    });
+    installDialog.addEventListener("cancel", function (event) {
+      event.preventDefault();
+      requestInstallClose();
+    });
+    installDialog.addEventListener("close", function () {
+      addMarketplace.focus();
+    });
+  }
+
   var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
   var details = Array.prototype.slice.call(document.querySelectorAll(".detail"));
   var form = document.getElementById("find-form");
@@ -27,7 +106,6 @@
     return;
   }
 
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var lastCard = null;
   var closing = false;
 
