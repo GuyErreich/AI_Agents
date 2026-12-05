@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Writing</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <path d="M150 170H311L366 225V429H150Z" fill="none" stroke="white" stroke-width="22" stroke-linejoin="round"/>
+      <path d="M311 170V225H366" fill="none" stroke="white" stroke-width="20" stroke-linejoin="round"/>
+      <g stroke-linecap="round" fill="none"><path d="M192 262H323" stroke="#00DDE5" stroke-width="24"/><path d="M192 311H323 M192 357H285" stroke="white" stroke-width="20"/></g>
+</svg>

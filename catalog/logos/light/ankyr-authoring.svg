@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Authoring</title>
+  <rect width="512" height="512" rx="105" fill="#24292F"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00CDD2"/>
+  <g fill="none" stroke="white" stroke-width="22" stroke-linejoin="round">
+        <path d="M256 245V283H138V332 M256 283V332 M256 283H374V332"/>
+      </g>
+      <rect x="211" y="167" width="90" height="90" rx="14" fill="white"/>
+      <path d="M233 212H279 M256 189V235" stroke="#24292F" stroke-width="15" stroke-linecap="round"/>
+      <g fill="white"><rect x="99" y="326" width="78" height="78" rx="12"/><rect x="217" y="326" width="78" height="78" rx="12"/><rect x="335" y="326" width="78" height="78" rx="12"/></g>
+</svg>

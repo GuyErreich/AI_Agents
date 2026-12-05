@@ -16,6 +16,7 @@
   var clearButton = document.getElementById("clear-search");
   var dialog = document.getElementById("panel");
   var panelTitle = document.getElementById("panel-title");
+  var panelLogo = document.getElementById("panel-logo");
   var panelMeta = document.getElementById("panel-meta");
   var panelDesc = document.getElementById("panel-desc");
   var panelKinds = document.getElementById("panel-kinds");
@@ -65,15 +66,13 @@
       return 0;
     }
     var count = 0;
-    var dts = Array.prototype.slice.call(detail.querySelectorAll("dt"));
-    var dds = Array.prototype.slice.call(detail.querySelectorAll("dd"));
-    dts.forEach(function (dt, index) {
-      var name = dt.textContent.toLowerCase();
-      var desc = dds[index] ? dds[index].textContent.toLowerCase() : "";
-      if (name.indexOf(query) !== -1 || desc.indexOf(query) !== -1) {
-        count += 1;
-      }
-    });
+    Array.prototype.slice
+      .call(detail.querySelectorAll(".supply"))
+      .forEach(function (row) {
+        if (row.textContent.toLowerCase().indexOf(query) !== -1) {
+          count += 1;
+        }
+      });
     return count;
   }
 
@@ -160,7 +159,7 @@
       var count = 0;
       groups.forEach(function (group) {
         if (group.getAttribute("data-kind") === radio.value) {
-          count += group.querySelectorAll("dt").length;
+          count += group.querySelectorAll(".supply").length;
         }
       });
       setOptionCount(radio, count);
@@ -207,11 +206,14 @@
     }
   }
 
-  function fillPanel(detail) {
+  function fillPanel(detail, card) {
     var heading = detail.querySelector("h2");
     var desc = detail.querySelector(".detail-desc");
     var meta = detail.querySelector(".detail-meta");
     var source = detail.querySelector(".source a");
+    var logo = card
+      ? card.querySelector(".logo")
+      : detail.querySelector(".logo");
     panelTitle.textContent = heading ? heading.textContent : "";
     panelDesc.textContent = desc ? desc.textContent : "";
     panelMeta.textContent = "";
@@ -219,6 +221,14 @@
       Array.prototype.forEach.call(meta.children, function (child) {
         panelMeta.appendChild(child.cloneNode(true));
       });
+    }
+    if (panelLogo) {
+      panelLogo.textContent = "";
+      if (logo) {
+        Array.prototype.forEach.call(logo.children, function (child) {
+          panelLogo.appendChild(child.cloneNode(true));
+        });
+      }
     }
     panelBody.textContent = "";
     Array.prototype.forEach.call(
@@ -240,7 +250,7 @@
       return;
     }
     lastCard = card || lastCard;
-    fillPanel(detail);
+    fillPanel(detail, card);
     kindRadios.forEach(function (radio) {
       radio.checked = radio.value === "all";
     });
