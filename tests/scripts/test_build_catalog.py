@@ -154,6 +154,8 @@ def test_grid_cards_name_summarize_and_count() -> None:
     assert bc.first_sentence(review.description) in grid
     for plugin in catalog.plugins:
         assert f'<span class="tag tag-{plugin.shelf.lower()}">' in grid
+        assert f'src="logos/dark/{plugin.slug}.svg"' in grid
+        assert f'src="logos/light/{plugin.slug}.svg"' in grid
 
 
 def test_grid_is_one_flat_list_in_shelf_order() -> None:
@@ -227,7 +229,7 @@ def test_page_escapes_descriptions(tmp_path: Path) -> None:
     page = _page(bc.load_catalog(root))
 
     assert "Uses &lt;script&gt; &amp; more." in page
-    assert "<dd>Uses <script>" not in page
+    assert 'class="supply-desc">Uses <script>' not in page
 
 
 def test_missing_skill_description_fails(tmp_path: Path) -> None:
@@ -281,7 +283,10 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'name="kind"' in dialog
     for slot in ("panel-head", 'id="panel-title"', 'id="panel-source"', 'aria-label="Close"'):
         assert slot in dialog, slot
-    assert 'src="mark.svg"' in template
+    assert 'src="logos/dark/ankyr.svg"' in template
+    assert 'src="logos/light/ankyr.svg"' in template
+    assert 'src="mark.svg"' not in template
+    assert 'id="panel-logo"' in template
     assert "Portable Cursor plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
@@ -376,6 +381,8 @@ def test_build_uses_root_for_data_and_template_for_assets(
     assert '<span aria-current="page">Staging</span>' in index
     assert (tmp_path / "site" / "styles.css").is_file()
     assert (tmp_path / "site" / "catalog.js").is_file()
+    assert (tmp_path / "site" / "logos" / "dark" / "ankyr.svg").is_file()
+    assert (tmp_path / "site" / "logos" / "light" / "ankyr.svg").is_file()
 
 
 def test_unknown_channel_is_rejected() -> None:

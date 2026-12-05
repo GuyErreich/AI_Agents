@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Review</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <g fill="none" stroke="white" stroke-width="25" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M371 232 A125 125 0 0 0 142 254"/>
+        <path d="M141 360 A125 125 0 0 0 370 338"/>
+        <path d="M210 294 245 329 308 266"/>
+      </g>
+      <path d="M394 183 389 269 304 253Z" fill="white"/>
+      <path d="M118 409 123 323 208 339Z" fill="white"/>
+</svg>

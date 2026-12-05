@@ -269,11 +269,13 @@ function card(slug, shelf, label) {
 function group(kind, name, description) {
   const block = el("div", { className: "kind-group", attrs: { "data-kind": kind } });
   block.appendChild(el("h3", { text: kind }));
-  const list = el("dl", { className: "supplies" });
-  const term = el("dt");
+  const list = el("div", { className: "supplies" });
+  const row = el("div", { className: "supply" });
+  const term = el("p", { className: "supply-name" });
   term.appendChild(el("code", { text: name }));
-  list.appendChild(term);
-  list.appendChild(el("dd", { text: description }));
+  row.appendChild(term);
+  row.appendChild(el("p", { className: "supply-desc", text: description }));
+  list.appendChild(row);
   block.appendChild(list);
   return block;
 }
