@@ -18,7 +18,7 @@ Resolve standards project-first (`AGENT.md` chain, project rules, project skills
 | Tier | When | Cost |
 |---|---|---|
 | `rules/*.mdc` `alwaysApply: true` | Tiny triggers and pointers needed on nearly every request | Highest — every turn |
-| `rules/*.mdc` with `globs` | Domain entry when matching files are open | High when open |
+| `rules/*.mdc` with `globs` | Domain entry while a matching file is open; a workflow that must run before any such file exists uses always-on (Invocation) | High when open |
 | `SKILL.md` | One coherent workflow or domain; keep well under 500 lines | Medium — on attach / load |
 | `references/<topic>.md` | Depth most tasks do not need | Low — load on demand |
 | `references/<group>/<topic>.md` | 3+ references share a real axis **and** `SKILL.md` routes to each file explicitly | Low |
@@ -50,16 +50,23 @@ Plugin skills must live at **one level** under the skills root: `skills/<name>/S
 
 Cursor loads a skill from its description. `disable-model-invocation: true` keeps that description out of the catalog, so the skill loads only from `/skill-name` or from a rule that names the file.
 
-- Rules carry file-type triggers: a glob rule forces the short key rules in and names the skill to load.
-- Skills omit `disable-model-invocation` and omit `paths`. The description stays in the catalog, so the agent can load the skill before a file of that type exists, and the catalog gives the absolute path a rule's plugin-relative pointer cannot.
-- Push, release, and the review loops (`ankyr-ci-push`, `ankyr-ci-release`, `ankyr-pr-resolver`, `ankyr-ci-local-review-loop`, `ankyr-ci-pr-review-loop`) keep the flag.
+A glob rule attaches while a matching file is open and names the skill to load. Plan mode and the start of an Agent task usually have no file of that type open yet, so a workflow that must run first — design, planning, setup — needs both of these:
+
+- A short always-on rule that names when to load the skill. Keep it to a few lines; the procedure stays in the skill.
+- A skill description that names the moment ("at the start of Plan or Agent tasks that…"), so catalog discovery fires before a file exists.
+
+Two descriptions that claim the same verb compete, and agents load a single match. Give the verb to the earlier skill. The later skill's description says it applies once that decision is settled.
+
+Skills omit `disable-model-invocation` and omit `paths`. The description stays in the catalog, so the agent can load the skill before a file of that type exists, and the catalog gives the absolute path a rule's plugin-relative pointer cannot.
+
+Push, release, and the review loops (`ankyr-ci-push`, `ankyr-ci-release`, `ankyr-pr-resolver`, `ankyr-ci-local-review-loop`, `ankyr-ci-pr-review-loop`) keep the flag.
 
 ## Aggregation decision
 
 Run **before** choosing any new folder:
 
 1. Does an existing skill already own this responsibility? → Add `references/<topic>.md`; do **not** create a sibling skill.
-2. Needed on nearly every task and expressible in one to three lines? → Make it a rule (prefer glob over always-on).
+2. Needed on nearly every task and expressible in one to three lines? → Make it a rule. Prefer a glob when the work starts from an open file. When it must run before any file of that type is open, use a short always-on rule (Invocation).
 3. Has its own trigger and workflow, and loading it would drag in unrelated context? → New skill.
 4. Multiple references share an axis? → Stay flat with filename prefixes until the group reaches **3+ files**; then a `references/<group>/` folder is justified. Add the routing table in the same change.
 
@@ -81,6 +88,8 @@ Load `references/worked-examples.md` for illustrations. Restructure when:
 | Two skills with identical `Foundation` pointers always loaded together | Merge |
 | Short skill, no references, shares axis with siblings | Candidate to become a `references/` file of a parent skill |
 | Always-applied rule past ~10 lines | Move body to a skill; keep a pointer rule |
+| A pre-file workflow (design, planning, setup) is triggered only by a glob | Add a short always-on rule and name the moment in the skill description |
+| Two skill descriptions claim the same verb | Give the verb to the earlier skill; the later one applies once that decision is settled |
 
 ## When to load references
 

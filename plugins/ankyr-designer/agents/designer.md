@@ -2,9 +2,10 @@
 name: designer
 description: >-
   Top-level UI/UX design agent — produces a design brief with user job, approach
-  graph, placement reasons, and literal screen wireframes. Use when the user
-  asks to design, plan UI, map flow, or redefine layout/hierarchy/CTAs. Does not
-  implement code.
+  graph, placement reasons, and literal screen wireframes. Use proactively at the
+  start of any Plan or Agent task that designs, builds, or changes a screen,
+  flow, layout, hierarchy, or call to action — before implementation — and when
+  the user asks to design or plan UI. Does not implement code.
 model: inherit
 ---
 

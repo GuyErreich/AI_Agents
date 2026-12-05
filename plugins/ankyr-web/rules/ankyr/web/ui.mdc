@@ -9,6 +9,7 @@ alwaysApply: false
 When editing UI files:
 
 - Apply engineering foundations first (always-applied rule).
+- Layout, flow, hierarchy, or primary-action change with no accepted design brief → produce the brief first with the project's or an installed designer skill; copy-only, token-only, and layout-neutral fixes skip it with a one-line reason.
 - Prefer the project's UI skill; if none, load this plugin's `skills/ankyr-ui/SKILL.md` if installed.
 - Load its `references/` only when the skill directs.
 - For motion, overlays, pickers, press feedback, or library choice → prefer the project's UX skill; if none, load this plugin's `skills/ankyr-ux/SKILL.md` if installed.
