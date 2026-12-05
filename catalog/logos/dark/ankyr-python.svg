@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Python</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <path d="M252 167H209Q170 167 170 206V238H272Q292 238 292 258V283H196Q151 283 151 238V226H129Q107 226 107 257V307Q107 351 151 351H177V311Q177 291 198 291H295Q339 291 339 247V212Q339 167 294 167Z" fill="white"/>
+      <path d="M260 432H303Q342 432 342 393V361H240Q220 361 220 341V316H316Q361 316 361 361V373H383Q405 373 405 342V292Q405 248 361 248H349V286Q349 312 322 312H217Q173 312 173 356V387Q173 432 218 432Z" fill="#00DDE5"/>
+      <circle cx="207" cy="194" r="12" fill="#1C2128"/><circle cx="305" cy="405" r="12" fill="#1C2128"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr icon</title>
+  <rect width="512" height="512" rx="105" fill="#24292F"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00CDD2"/>
+  <circle cx="256" cy="187" r="43" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+  <path d="M235 230H277V376C316 365 350 343 369 316L322 308 412 251V345C369 387 315 420 256 452 197 420 143 387 100 345V251L190 308 143 316C162 343 196 365 235 376Z" fill="#FFFFFF"/>
+</svg>

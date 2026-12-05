@@ -8,9 +8,9 @@
 Reads the marketplace manifest, each plugin manifest, the frontmatter of every
 skill, rule, and agent, and the plugin hook table, then fills the hand-written
 shell in ``catalog/`` (placeholders for the plugin index and detail sections)
-and writes ``site/index.html`` plus copies of the CSS, script, and mark. Nothing is
-hand-written per plugin, so the page cannot drift from the tree it was built
-from.
+and writes ``site/index.html`` plus copies of the CSS, script, and plugin logos.
+Nothing is hand-written per plugin, so the page cannot drift from the tree it
+was built from.
 
 Exit 0 on success. Exit 1 and print the reason when a plugin has no shelf, a
 supply has no description, the marketplace lists no plugins, or a placeholder
@@ -46,7 +46,8 @@ CHANNEL_LABELS: dict[str, str] = {
 }
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
 PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
-ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js", "mark.svg")
+ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
+LOGO_SCHEMES: tuple[str, ...] = ("dark", "light")
 
 # Shelf order is fixed here; the order of plugins inside a shelf follows the
 # marketplace manifest.
@@ -272,6 +273,41 @@ def _tag(shelf: str) -> str:
     return f'<span class="tag tag-{_e(shelf.lower())}">{_e(shelf)}</span>'
 
 
+def _logo(slug: str) -> str:
+    """Return the light and dark logo markup for one plugin slug."""
+    name = _e(slug)
+    dark = f'src="logos/dark/{name}.svg" alt="" width="40" height="40"'
+    light = f'src="logos/light/{name}.svg" alt="" width="40" height="40"'
+    return (
+        f'<span class="logo">'
+        f'<img class="logo-dark" {dark}>'
+        f'<img class="logo-light" {light}>'
+        f"</span>"
+    )
+
+
+def _require_logos(template_dir: Path, plugins: Sequence[Plugin]) -> None:
+    """Fail when any plugin is missing a light or dark SVG."""
+    for plugin in plugins:
+        for scheme in LOGO_SCHEMES:
+            path = template_dir / "logos" / scheme / f"{plugin.slug}.svg"
+            if not path.is_file():
+                rel = _rel(path, template_dir)
+                raise CatalogError(
+                    f"plugin {plugin.slug!r} has no {scheme} logo at {rel}"
+                )
+
+
+def _copy_logos(template_dir: Path, out_dir: Path, plugins: Sequence[Plugin]) -> None:
+    """Copy each plugin's light and dark SVG into the site tree."""
+    for plugin in plugins:
+        for scheme in LOGO_SCHEMES:
+            source = template_dir / "logos" / scheme / f"{plugin.slug}.svg"
+            dest_dir = out_dir / "logos" / scheme
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest_dir / f"{plugin.slug}.svg")
+
+
 def _render_grid(plugins: Sequence[Plugin]) -> str:
     ordered = [
         plugin for shelf in SHELF_ORDER for plugin in plugins if plugin.shelf == shelf
@@ -280,6 +316,7 @@ def _render_grid(plugins: Sequence[Plugin]) -> str:
         f'<li><a class="card" href="#{_e(plugin.slug)}"'
         f' data-plugin="{_e(plugin.slug)}"'
         f' data-shelf="{_e(plugin.shelf.lower())}">'
+        f"{_logo(plugin.slug)}"
         f'<span class="card-name">{_e(plugin.display_name)}</span>'
         f'<span class="card-summary">'
         f"{_e(first_sentence(plugin.description))}</span>"
@@ -296,13 +333,18 @@ def _render_group(title: str, supplies: Sequence[Supply]) -> str:
         return ""
     kind = title.lower()
     rows = "\n".join(
-        f"<dt><code>{_e(item.name)}</code></dt><dd>{_e(item.description)}</dd>"
+        f'<div class="supply">'
+        f'<p class="supply-name"><code>{_e(item.name)}</code></p>'
+        f'<p class="supply-desc">{_e(item.description)}</p>'
+        f"</div>"
         for item in supplies
     )
     return (
         f'<div class="kind-group" data-kind="{_e(kind)}">\n'
-        f'<h3>{_e(title)} <span class="group-count">{len(supplies)}</span></h3>\n'
-        f'<dl class="supplies">\n{rows}\n</dl>\n'
+        f"<h3>{_e(title)}"
+        f'<span class="group-sep" aria-hidden="true"> · </span>'
+        f'<span class="group-count">{len(supplies)}</span></h3>\n'
+        f'<div class="supplies">\n{rows}\n</div>\n'
         "</div>"
     )
 
@@ -334,7 +376,8 @@ def _render_plugin(plugin: Plugin) -> str:
     return (
         f'<section class="detail" id="{_e(plugin.slug)}" '
         f'aria-labelledby="{title_id}">\n'
-        f'<h2 id="{title_id}">{_e(plugin.display_name)}</h2>\n'
+        f'<div class="detail-heading">{_logo(plugin.slug)}'
+        f'<h2 id="{title_id}">{_e(plugin.display_name)}</h2></div>\n'
         f'<p class="detail-meta">{_tag(plugin.shelf)}'
         f'<span class="detail-counts">{_e(_counts(plugin))}</span></p>\n'
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
@@ -363,7 +406,7 @@ def _render_channels(channel: str) -> str:
             parts.append(f'<span aria-current="page">{label}</span>')
         else:
             parts.append(f'<a href="{_e(_channel_href(channel, name))}">{label}</a>')
-    return '<p class="channels">' + " · ".join(parts) + "</p>"
+    return '<nav class="channels" aria-label="Channel">' + "".join(parts) + "</nav>"
 
 
 def render_fragments(
@@ -420,6 +463,7 @@ def build(
         template = template_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise CatalogError(f"missing {template_path}") from None
+    _require_logos(template_dir, catalog.plugins)
     out_dir.mkdir(parents=True, exist_ok=True)
     page = fill_template(template, render_fragments(catalog, channel))
     (out_dir / "index.html").write_text(page, encoding="utf-8")
@@ -429,6 +473,7 @@ def build(
             shutil.copyfile(source, out_dir / asset)
         except FileNotFoundError:
             raise CatalogError(f"missing {source}") from None
+    _copy_logos(template_dir, out_dir, catalog.plugins)
     return catalog
 
 

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr C++</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <path d="M246 188A115 115 0 1 0 246 409" stroke="white" stroke-width="39" fill="none" stroke-linecap="square"/>
+      <g stroke="#00DDE5" stroke-width="19" stroke-linecap="square"><path d="M260 299H318 M289 270V328 M346 299H404 M375 270V328"/></g>
+</svg>

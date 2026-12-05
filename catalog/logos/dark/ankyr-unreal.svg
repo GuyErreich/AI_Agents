@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Unreal</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <g fill="none" stroke="white" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M256 170 383 243V367L256 440 129 367V243Z M129 243 256 316 383 243 M256 316V440"/>
+      </g>
+      <path d="M256 190 351 245 256 300 161 245Z" fill="#00DDE5"/>
+      <path d="M256 316 383 243V367L256 440Z" fill="white" opacity=".15"/>
+</svg>
