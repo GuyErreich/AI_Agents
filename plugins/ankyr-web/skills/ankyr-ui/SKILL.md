@@ -1,6 +1,6 @@
 ---
 name: ankyr-ui
-description: Web UI architecture — reuse-driven component/hook/style extraction, responsive variant structure, and accessible interactive elements. Use when designing or refactoring UI structure.
+description: Web UI architecture — reuse-driven component/hook/style extraction, responsive variant structure, and accessible interactive elements. Use when building or refactoring UI structure once the screen's layout, hierarchy, and primary action are settled.
 ---
 
 # Web UI Architecture
@@ -10,6 +10,8 @@ Web-specific application of the engineering principles to component structure, s
 ## Foundation
 
 Resolve standards project-first (`AGENT.md` chain, project rules, project skills, then this plugin if installed). Preferred order if installed: engineering, then nodejs for `.tsx` files. Add UI-specific rules only.
+
+**Design first.** This skill builds a settled design; it does not decide one. When the change moves layout, user flow, hierarchy, or the primary action and no accepted design brief exists, produce the brief first (job, approach, one primary action, a reason per placement, wireframe) with the project's designer skill or an installed designer skill. Copy-only, token-only, and layout-neutral fixes skip the brief with a one-line reason.
 
 ## Core rules
 

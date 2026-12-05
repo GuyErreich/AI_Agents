@@ -1,26 +1,13 @@
 ---
-description: UI/UX design planning — load designer when layout, flow, hierarchy, or CTA changes
-globs: "**/*.{tsx,jsx,css,scss}"
-alwaysApply: false
+description: Design-first gate — load the designer at the start of every Plan or Agent UI/UX task, before layout code
+alwaysApply: true
 ---
 
 # Plan UI
 
-When the task **plans or changes** layout, user flow, visual hierarchy, or a call
-to action:
+At the **start** of any Plan or Agent task that designs, builds, or changes a screen or interactive surface (layout, user flow, visual hierarchy, call to action, new page, dialog, or state) — before plan steps or component code:
 
-- Prefer the project's designer skill; if none, load this plugin's
-  `skills/ankyr-designer/SKILL.md` if installed.
-- Produce Job → Approach → One primary → Reasons → Picture before writing
-  components.
-- Load `references/` only when the skill directs.
-
-When the **design is already accepted** (brief signed off, or the user asked only
-to implement a settled layout):
-
-- Do **not** redraw the brief or regenerate wireframes.
-- Prefer the project's UI skill; if none, load `ankyr-ui` if installed.
-- Prefer the project's UX skill; if none, load `ankyr-ux` if installed.
-
-Copy-only, token-only, or bug fixes that do not move layout or the primary action
-do not require a full design brief — a one-line reason is enough.
+- Prefer the project's designer skill; if none, load this plugin's `skills/ankyr-designer/SKILL.md` if installed. Follow its **When to run** table; the `designer` subagent may produce the brief when the host delegates.
+- A UI/UX plan opens with a Design step (Job → Approach → One primary → Reasons → Picture), right after any worktree Setup step.
+- Brief already accepted → implement via the skill's **Handoff**; do not redraw it.
+- Copy-only, token-only, or a bug fix that does not move layout or the primary action → skip the brief and state the one-line reason.
