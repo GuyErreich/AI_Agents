@@ -222,6 +222,109 @@ dialog:focus-visible {
 
 .lede { margin: 0; color: var(--muted); }
 
+.masthead-actions { margin: 0; }
+
+.masthead-actions .button-primary {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.install {
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  max-height: min(36rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+
+.install[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.install::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.install.closing { opacity: 0; }
+
+.install-head {
+  padding: 1.25rem 1.5rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.install-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.install-title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.install-status {
+  margin: 0.65rem 0 0;
+  min-height: 1.25rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.install-body {
+  padding: 1rem 1.5rem 1.5rem;
+  overflow: auto;
+}
+
+.install-steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.65rem;
+  line-height: 1.45;
+}
+
+.install-repo {
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.install-repo-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.install-repo code {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  user-select: all;
+}
+
+.install-docs {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+}
+
+.install-docs a { color: var(--fg); }
+
 /* Tags: one colour per shelf, text always spelled out. */
 
 .tag {
@@ -721,9 +824,11 @@ code {
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .panel { transition: none; }
+  .panel,
+  .install { transition: none; }
 
-  .panel[open] { animation: none; }
+  .panel[open],
+  .install[open] { animation: none; }
 }
 
 @media (max-width: 48rem) {
@@ -764,6 +869,11 @@ code {
 
   .masthead h1 { font-size: 1.75rem; }
 
+  .masthead-actions .button-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
   .panel {
     width: calc(100vw - 1rem);
     max-width: calc(100vw - 1rem);
@@ -774,4 +884,13 @@ code {
   .panel-head,
   .panel-body,
   .panel-foot { padding-left: 1rem; padding-right: 1rem; }
+
+  .install {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .install-head,
+  .install-body { padding-left: 1rem; padding-right: 1rem; }
 }

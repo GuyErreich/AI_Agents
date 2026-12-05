@@ -287,6 +287,10 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'src="logos/light/ankyr.svg"' in template
     assert 'src="mark.svg"' not in template
     assert 'id="panel-logo"' in template
+    assert 'id="add-marketplace"' in template
+    assert 'data-repo="https://github.com/GuyErreich/AI_Agents"' in template
+    assert 'id="install"' in template
+    assert "https://github.com/GuyErreich/AI_Agents" in template
     assert "Portable Cursor plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
