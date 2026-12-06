@@ -1,6 +1,6 @@
-version: 1.8.1
-source_branch: staging
-target_branch: main
-target_base_sha: 32cdca134b56d6c0d0ac15f9271a304cb5471ada
+version: 1.15.0-rc
+source_branch: dev
+target_branch: staging
+target_base_sha: 876f902b92d18550e2cc5e607df78f8d032d6fc9
 finalized: true
 managed_by: auto-semver

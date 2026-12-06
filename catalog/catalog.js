@@ -1,0 +1,403 @@
+(function () {
+  document.documentElement.classList.add("js");
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var addMarketplace = document.getElementById("add-marketplace");
+  var installDialog = document.getElementById("install");
+  var installClose = document.getElementById("install-close");
+  var installStatus = document.getElementById("install-status");
+  var installRepoUrl = document.getElementById("install-repo-url");
+  var installClosing = false;
+
+  function requestInstallClose() {
+    if (!installDialog || !installDialog.open || installClosing) {
+      return;
+    }
+    installClosing = true;
+    installDialog.classList.add("closing");
+    var delay = reduced ? 0 : 180;
+    window.setTimeout(function () {
+      installDialog.close();
+      installDialog.classList.remove("closing");
+      installClosing = false;
+    }, delay);
+  }
+
+  function openInstall() {
+    if (!addMarketplace || !installDialog) {
+      return;
+    }
+    var repo = addMarketplace.getAttribute("data-repo") || "";
+    if (installRepoUrl) {
+      installRepoUrl.textContent = repo;
+    }
+    if (installStatus) {
+      installStatus.textContent = "Copying repo URL…";
+    }
+    if (!installDialog.open) {
+      installDialog.showModal();
+    }
+    if (installClose) {
+      installClose.focus();
+    }
+    if (repo && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(repo).then(
+        function () {
+          if (installStatus) {
+            installStatus.textContent = "Repo URL copied. Paste it in Import from Repo.";
+          }
+        },
+        function () {
+          if (installStatus) {
+            installStatus.textContent =
+              "Copy failed. Select the repo URL below and copy it.";
+          }
+        }
+      );
+    } else if (installStatus) {
+      installStatus.textContent =
+        "Select the repo URL below and copy it, then paste in Import from Repo.";
+    }
+  }
+
+  if (addMarketplace && installDialog) {
+    addMarketplace.addEventListener("click", openInstall);
+    if (installClose) {
+      installClose.addEventListener("click", requestInstallClose);
+    }
+    installDialog.addEventListener("click", function (event) {
+      if (event.target === installDialog) {
+        requestInstallClose();
+      }
+    });
+    installDialog.addEventListener("cancel", function (event) {
+      event.preventDefault();
+      requestInstallClose();
+    });
+    installDialog.addEventListener("close", function () {
+      addMarketplace.focus();
+    });
+  }
+
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
+  var details = Array.prototype.slice.call(document.querySelectorAll(".detail"));
+  var form = document.getElementById("find-form");
+  var input = document.getElementById("find-input");
+  var useRadios = Array.prototype.slice.call(
+    document.querySelectorAll('#find-form input[name="use"]')
+  );
+  var kindRadios = Array.prototype.slice.call(
+    document.querySelectorAll('#panel input[name="kind"]')
+  );
+  var emptyState = document.getElementById("empty-state");
+  var emptyMessage = document.getElementById("empty-message");
+  var clearButton = document.getElementById("clear-search");
+  var dialog = document.getElementById("panel");
+  var panelTitle = document.getElementById("panel-title");
+  var panelLogo = document.getElementById("panel-logo");
+  var panelMeta = document.getElementById("panel-meta");
+  var panelDesc = document.getElementById("panel-desc");
+  var panelKinds = document.getElementById("panel-kinds");
+  var panelBody = document.getElementById("panel-body");
+  var panelSource = document.getElementById("panel-source");
+  var closeButton = document.getElementById("panel-close");
+  if (!cards.length || !details.length || !dialog) {
+    return;
+  }
+
+  var lastCard = null;
+  var closing = false;
+
+  function checkedValue(radios, fallback) {
+    var checked = radios.filter(function (radio) {
+      return radio.checked;
+    })[0];
+    return checked ? checked.value : fallback;
+  }
+
+  function optionLabel(radio) {
+    return radio.closest("label");
+  }
+
+  function optionText(radio) {
+    var text = optionLabel(radio).querySelector(".seg-text");
+    return text ? text.textContent : radio.value;
+  }
+
+  function setOptionCount(radio, count) {
+    var slot = optionLabel(radio).querySelector(".seg-count");
+    if (slot) {
+      slot.textContent = String(count);
+    }
+  }
+
+  function detailFor(card) {
+    var slug = card.getAttribute("data-plugin");
+    return details.filter(function (section) {
+      return section.id === slug;
+    })[0];
+  }
+
+  function countSupplyMatches(detail, query) {
+    if (!detail) {
+      return 0;
+    }
+    var count = 0;
+    Array.prototype.slice
+      .call(detail.querySelectorAll(".supply"))
+      .forEach(function (row) {
+        if (row.textContent.toLowerCase().indexOf(query) !== -1) {
+          count += 1;
+        }
+      });
+    return count;
+  }
+
+  function fillUseCounts() {
+    useRadios.forEach(function (radio) {
+      var count = cards.filter(function (card) {
+        return radio.value === "all" || card.getAttribute("data-shelf") === radio.value;
+      }).length;
+      setOptionCount(radio, count);
+    });
+  }
+
+  function emptyText(query, use, useLabel) {
+    if (query && use !== "all") {
+      return 'No plugin matches "' + query + '" in ' + useLabel + ".";
+    }
+    if (query) {
+      return 'No plugin matches "' + query + '".';
+    }
+    return "No plugins in " + useLabel + ".";
+  }
+
+  function applyFilter() {
+    var query = input.value.trim().toLowerCase();
+    var checked = useRadios.filter(function (radio) {
+      return radio.checked;
+    })[0];
+    var use = checked ? checked.value : "all";
+    var visible = 0;
+    cards.forEach(function (card) {
+      var detail = detailFor(card);
+      var nameMatch = !query || card.textContent.toLowerCase().indexOf(query) !== -1;
+      var supplyCount = query ? countSupplyMatches(detail, query) : 0;
+      var shelfOk = use === "all" || card.getAttribute("data-shelf") === use;
+      var show = shelfOk && (nameMatch || supplyCount > 0);
+      card.closest("li").hidden = !show;
+      var note = card.querySelector(".card-match");
+      if (note) {
+        if (show && supplyCount > 0 && !nameMatch) {
+          note.hidden = false;
+          note.textContent =
+            supplyCount + (supplyCount === 1 ? " match" : " matches");
+        } else {
+          note.hidden = true;
+          note.textContent = "";
+        }
+      }
+      if (show) {
+        visible += 1;
+      }
+    });
+    if (visible === 0) {
+      emptyMessage.textContent = emptyText(
+        input.value.trim(),
+        use,
+        checked ? optionText(checked) : use
+      );
+      emptyState.hidden = false;
+    } else {
+      emptyState.hidden = true;
+    }
+  }
+
+  function applyKind() {
+    var kind = checkedValue(kindRadios, "all");
+    Array.prototype.forEach.call(
+      panelBody.querySelectorAll(".kind-group"),
+      function (group) {
+        group.hidden = kind !== "all" && group.getAttribute("data-kind") !== kind;
+      }
+    );
+  }
+
+  function fillKindTabs() {
+    var groups = Array.prototype.slice.call(
+      panelBody.querySelectorAll(".kind-group")
+    );
+    var total = 0;
+    var kinds = 0;
+    kindRadios.forEach(function (radio) {
+      if (radio.value === "all") {
+        return;
+      }
+      var count = 0;
+      groups.forEach(function (group) {
+        if (group.getAttribute("data-kind") === radio.value) {
+          count += group.querySelectorAll(".supply").length;
+        }
+      });
+      setOptionCount(radio, count);
+      optionLabel(radio).hidden = count === 0;
+      total += count;
+      if (count > 0) {
+        kinds += 1;
+      }
+    });
+    kindRadios.forEach(function (radio) {
+      if (radio.value === "all") {
+        setOptionCount(radio, total);
+      }
+    });
+    panelKinds.hidden = kinds <= 1;
+  }
+
+  if (form) {
+    input.addEventListener("input", applyFilter);
+    useRadios.forEach(function (radio) {
+      radio.addEventListener("change", applyFilter);
+    });
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+    });
+  }
+  kindRadios.forEach(function (radio) {
+    radio.addEventListener("change", applyKind);
+  });
+  clearButton.addEventListener("click", function () {
+    input.value = "";
+    useRadios.forEach(function (radio) {
+      radio.checked = radio.value === "all";
+    });
+    applyFilter();
+    input.focus();
+  });
+
+  function setHash(slug) {
+    var base = location.pathname + location.search;
+    var next = slug ? base + "#" + slug : base;
+    if (location.pathname + location.search + location.hash !== next) {
+      history.pushState(null, "", next);
+    }
+  }
+
+  function fillPanel(detail, card) {
+    var heading = detail.querySelector("h2");
+    var desc = detail.querySelector(".detail-desc");
+    var meta = detail.querySelector(".detail-meta");
+    var source = detail.querySelector(".source a");
+    var logo = card
+      ? card.querySelector(".logo")
+      : detail.querySelector(".logo");
+    panelTitle.textContent = heading ? heading.textContent : "";
+    panelDesc.textContent = desc ? desc.textContent : "";
+    panelMeta.textContent = "";
+    if (meta) {
+      Array.prototype.forEach.call(meta.children, function (child) {
+        panelMeta.appendChild(child.cloneNode(true));
+      });
+    }
+    if (panelLogo) {
+      panelLogo.textContent = "";
+      if (logo) {
+        Array.prototype.forEach.call(logo.children, function (child) {
+          panelLogo.appendChild(child.cloneNode(true));
+        });
+      }
+    }
+    panelBody.textContent = "";
+    Array.prototype.forEach.call(
+      detail.querySelectorAll(".kind-group"),
+      function (group) {
+        panelBody.appendChild(group.cloneNode(true));
+      }
+    );
+    if (source) {
+      panelSource.setAttribute("href", source.getAttribute("href"));
+    }
+  }
+
+  function openPanel(slug, card, pushHash) {
+    var detail = details.filter(function (section) {
+      return section.id === slug;
+    })[0];
+    if (!detail) {
+      return;
+    }
+    lastCard = card || lastCard;
+    fillPanel(detail, card);
+    kindRadios.forEach(function (radio) {
+      radio.checked = radio.value === "all";
+    });
+    fillKindTabs();
+    applyKind();
+    panelBody.scrollTop = 0;
+    if (pushHash !== false) {
+      setHash(slug);
+    }
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    closeButton.focus();
+  }
+
+  function requestClose() {
+    if (!dialog.open || closing) {
+      return;
+    }
+    closing = true;
+    dialog.classList.add("closing");
+    var delay = reduced ? 0 : 180;
+    window.setTimeout(function () {
+      dialog.close();
+      dialog.classList.remove("closing");
+      closing = false;
+    }, delay);
+  }
+
+  closeButton.addEventListener("click", requestClose);
+  dialog.addEventListener("click", function (event) {
+    if (event.target === dialog) {
+      requestClose();
+    }
+  });
+  dialog.addEventListener("cancel", function (event) {
+    event.preventDefault();
+    requestClose();
+  });
+  dialog.addEventListener("close", function () {
+    setHash(null);
+    if (lastCard) {
+      lastCard.focus();
+    }
+  });
+
+  cards.forEach(function (card) {
+    card.addEventListener("click", function (event) {
+      event.preventDefault();
+      openPanel(card.getAttribute("data-plugin"), card);
+    });
+  });
+
+  function syncFromHash() {
+    var slug = decodeURIComponent(location.hash.slice(1));
+    var known = details.some(function (section) {
+      return section.id === slug;
+    });
+    if (known) {
+      openPanel(slug, null, false);
+    } else if (dialog.open) {
+      requestClose();
+    }
+  }
+
+  window.addEventListener("hashchange", syncFromHash);
+  fillUseCounts();
+  if (location.hash) {
+    syncFromHash();
+  }
+  applyFilter();
+})();

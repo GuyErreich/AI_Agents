@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Designer</title>
+  <rect width="512" height="512" rx="105" fill="#24292F"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00CDD2"/>
+  <g fill="none" stroke="white" stroke-width="21" stroke-linejoin="round">
+        <rect x="106" y="174" width="300" height="254" rx="22"/>
+        <path d="M106 230H406 M208 230V428"/>
+      </g>
+      <g fill="white"><rect x="126" y="192" width="46" height="17" rx="8"/><rect x="128" y="251" width="57" height="15" rx="7"/><rect x="128" y="284" width="43" height="15" rx="7"/><rect x="231" y="252" width="151" height="61" rx="9"/><rect x="231" y="333" width="67" height="70" rx="9"/></g>
+      <rect x="313" y="333" width="69" height="70" rx="9" fill="#00CDD2"/>
+</svg>

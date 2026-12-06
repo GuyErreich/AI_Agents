@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ankyr plugin catalog</title>
+<meta name="description" content="Every Ankyr Cursor plugin and the skills, rules, agents, and hooks each one supplies.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#plugin-grid">Skip to plugin grid</a>
+<header class="masthead">
+<div class="masthead-top">
+<div class="brand">
+<span class="logo">
+<img class="logo-dark" src="logos/dark/ankyr.svg" alt="" width="40" height="40">
+<img class="logo-light" src="logos/light/ankyr.svg" alt="" width="40" height="40">
+</span>
+<div class="brand-text">
+<h1>Ankyr</h1>
+<p class="version"><!-- catalog:version --></p>
+</div>
+</div>
+<!-- catalog:channels -->
+</div>
+<p class="lede">Portable Cursor plugins. A project's own standards win; Ankyr is the fallback.</p>
+<p class="masthead-actions">
+<button class="button-primary" type="button" id="add-marketplace"
+data-repo="https://github.com/GuyErreich/AI_Agents">Add marketplace</button>
+</p>
+</header>
+
+<form class="find" id="find-form" role="search">
+<label class="visually-hidden" for="find-input">Search plugins</label>
+<div class="find-bar">
+<input class="find-input" id="find-input" name="q" type="search" autocomplete="off"
+placeholder="Search plugins and what they ship">
+<fieldset class="seg" id="use-filter">
+<legend class="visually-hidden">Filter by use</legend>
+<label><input type="radio" name="use" value="all" checked><span class="seg-text">All</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="core"><span class="seg-text">Core</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="workflow"><span class="seg-text">Workflow</span><span class="seg-count"></span></label>
+<label><input type="radio" name="use" value="stacks"><span class="seg-text">Stacks</span><span class="seg-count"></span></label>
+</fieldset>
+</div>
+</form>
+
+<p class="empty" id="empty-state" hidden>
+<span id="empty-message"></span>
+<button type="button" id="clear-search">Clear filters</button>
+</p>
+
+<div class="layout">
+<main class="grid-pane" id="plugin-grid" tabindex="-1">
+<!-- catalog:grid -->
+</main>
+</div>
+
+<div class="details" id="plugin-detail">
+<!-- catalog:plugins -->
+</div>
+
+<dialog class="panel" id="panel" aria-labelledby="panel-title">
+<div class="panel-head">
+<div class="panel-top">
+<div class="panel-heading">
+<span class="logo" id="panel-logo"></span>
+<h2 class="panel-title" id="panel-title"></h2>
+</div>
+<button class="panel-close" type="button" id="panel-close" aria-label="Close">
+<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+</button>
+</div>
+<p class="detail-meta panel-meta" id="panel-meta"></p>
+<p class="detail-desc panel-desc" id="panel-desc"></p>
+<fieldset class="seg panel-kinds" id="panel-kinds">
+<legend class="visually-hidden">Show</legend>
+<label><input type="radio" name="kind" value="all" checked><span class="seg-text">All</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="skills"><span class="seg-text">Skills</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="rules"><span class="seg-text">Rules</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="agents"><span class="seg-text">Agents</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="hooks"><span class="seg-text">Hooks</span><span class="seg-count"></span></label>
+<label><input type="radio" name="kind" value="scripts"><span class="seg-text">Scripts</span><span class="seg-count"></span></label>
+</fieldset>
+</div>
+<div class="panel-body" id="panel-body"></div>
+<div class="panel-foot">
+<a class="button-primary" id="panel-source" href="#">View source on GitHub</a>
+</div>
+</dialog>
+
+<dialog class="install" id="install" aria-labelledby="install-title">
+<div class="install-head">
+<div class="install-top">
+<h2 class="install-title" id="install-title">Add the Ankyr marketplace</h2>
+<button class="panel-close" type="button" id="install-close" aria-label="Close">
+<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+</button>
+</div>
+<p class="install-status" id="install-status" aria-live="polite"></p>
+</div>
+<div class="install-body">
+<ol class="install-steps">
+<li>Open Cursor <strong>Dashboard → Settings → Plugins</strong>.</li>
+<li>Under <strong>Team Marketplaces</strong>, choose <strong>Import from Repo</strong>.</li>
+<li>Paste the repo URL. Cursor clones <code>main</code> (also from staging and
+dev catalog pages).</li>
+<li>Enable <strong>Auto Refresh</strong>, mark <strong>Ankyr</strong> required,
+then save.</li>
+</ol>
+<p class="install-repo">
+<span class="install-repo-label">Repo URL</span>
+<code id="install-repo-url">https://github.com/GuyErreich/AI_Agents</code>
+</p>
+<p class="install-docs">
+<a href="https://cursor.com/docs/plugins" rel="noopener noreferrer"
+target="_blank">Cursor plugins docs</a>
+</p>
+</div>
+</dialog>
+
+<script src="catalog.js" defer></script>
+</body>
+</html>

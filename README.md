@@ -4,6 +4,8 @@ Portable [Cursor](https://cursor.com) plugins: skills, rules, subagents, and rev
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
 
+Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page shows one card per plugin with search and a kind filter, and opens details in a panel. The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. The catalog ships in three channels on the one Pages site: production at the root (from `main`), plus [staging](https://guyerreich.github.io/AI_Agents/staging/) and [dev](https://guyerreich.github.io/AI_Agents/dev/) in subfolders. Staging and production refresh when their release workflows succeed (`.github/workflows/pages.yml`); dev refreshes on every push to `dev`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
+
 Plugins:
 
 - [`plugins/ankyr`](plugins/ankyr) — core (engineering, hierarchy, quality, always-on floor rules)
@@ -105,13 +107,14 @@ This is a breaking rename of the old single plugin.
 
 ## Validate (local)
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+:
+Requires [uv](https://docs.astral.sh/uv/), Python 3.12+, and Node.js on `PATH`. Pytest runs `catalog/catalog.js`.
 
 ```bash
 uv sync --group dev
 uv audit --frozen
 uv run python scripts/sync_version.py --check
 uv run python scripts/validate_plugin.py
+uv run python scripts/build_catalog.py   # writes site/ (gitignored); open site/index.html
 uv run ruff check plugins/ankyr-review/hooks scripts
 uv run ruff format --check scripts
 uv run pytest

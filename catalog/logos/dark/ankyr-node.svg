@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Node</title>
+  <rect width="512" height="512" rx="105" fill="#1C2128"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00DDE5"/>
+  <path d="M256 164 382 237V367L256 440 130 367V237Z" fill="none" stroke="white" stroke-width="23" stroke-linejoin="round"/>
+      <path d="M256 230V301L198 337 M256 301 314 337" fill="none" stroke="white" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="256" cy="230" r="21" fill="#00DDE5"/><circle cx="198" cy="337" r="21" fill="white"/><circle cx="314" cy="337" r="21" fill="white"/>
+</svg>
