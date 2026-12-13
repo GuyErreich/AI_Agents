@@ -1,0 +1,20 @@
+# Canonical plugin metadata. Generated manifests derive from this file;
+# `version` comes from pyproject.toml at build time. Edit here, then run
+# `uv run python scripts/build_harness.py`.
+name: ankyr-python
+displayName: Ankyr Python
+summary: Ankyr Python language skill and glob rule.
+description: Ankyr Python 3.12+ language skill and glob rule. Install with the Ankyr core plugin.
+author:
+  name: Guy Erreich
+homepage: https://github.com/GuyErreich/AI_Agents
+repository: https://github.com/GuyErreich/AI_Agents
+license: MIT
+logo: assets/logo.svg
+keywords:
+- skills
+- rules
+- python
+- ankyr
+requires:
+- ankyr

@@ -14,6 +14,7 @@ dev = [
     "pyfakefs>=6.3.2",
     "ruff>=0.17.6",
     "ty>=1.0",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.ruff]

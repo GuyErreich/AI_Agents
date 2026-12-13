@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
+import build_harness
 import validate_plugin as vp
 
 validate_plugin = vp
@@ -392,3 +395,22 @@ def test_cross_plugin_invalid_baseline_reports_error(tmp_path: Path) -> None:
         baseline_path=bad,
     )
     assert any("positive integer" in err for err in errors2)
+
+
+def test_generated_tree_has_no_drift() -> None:
+    """Committed manifests and Claude rules match the neutral tree."""
+    errors: list[str] = []
+    validate_plugin.check_generated_drift(errors)
+    assert errors == []
+
+
+def test_generated_drift_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stale generated file becomes a validation error."""
+    stale = tmp_path / "stale.json"
+    monkeypatch.setattr(build_harness, "check_outputs", lambda outputs: [stale])
+    errors: list[str] = []
+    validate_plugin.check_generated_drift(errors)
+    assert any("generated file is stale" in err for err in errors)
+    assert any(str(stale) in err for err in errors)

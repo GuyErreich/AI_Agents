@@ -1,0 +1,19 @@
+# Canonical plugin metadata. Generated manifests derive from this file;
+# `version` comes from pyproject.toml at build time. Edit here, then run
+# `uv run python scripts/build_harness.py`.
+name: ankyr
+displayName: Ankyr
+summary: 'Ankyr core: engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules.'
+description: Ankyr core — engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules. Project standards win; this plugin is the fallback.
+author:
+  name: Guy Erreich
+homepage: https://github.com/GuyErreich/AI_Agents
+repository: https://github.com/GuyErreich/AI_Agents
+license: MIT
+logo: assets/logo.svg
+keywords:
+- skills
+- rules
+- engineering
+- ankyr
+requires: []

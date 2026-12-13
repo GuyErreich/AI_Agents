@@ -854,9 +854,29 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
     check_context_budget(plugin_root, errors)
 
 
+def check_generated_drift(errors: list[str]) -> None:
+    """Fail when committed generated files differ from the neutral tree."""
+    import build_harness
+    from harness.model import ModelError, load_marketplace
+
+    try:
+        marketplace = load_marketplace(REPO_ROOT)
+        version = build_harness.project_version(REPO_ROOT)
+        outputs = build_harness.build_outputs(marketplace, version, "all")
+    except ModelError as exc:
+        errors.append(f"neutral tree: {exc}")
+        return
+    for path in build_harness.check_outputs(outputs):
+        errors.append(
+            f"{_rel(path)}: generated file is stale; run "
+            "`uv run python scripts/build_harness.py`"
+        )
+
+
 def main() -> int:
     """Validate marketplace.json and every plugin it lists."""
     errors: list[str] = []
+    check_generated_drift(errors)
     check_readme(errors)
     try:
         marketplace = _load_json(MARKETPLACE_PATH)
