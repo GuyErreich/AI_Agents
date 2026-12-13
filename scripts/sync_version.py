@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 MARKETPLACE_JSON = REPO_ROOT / ".cursor-plugin" / "marketplace.json"
 CLAUDE_MARKETPLACE_JSON = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+CODEX_MARKETPLACE_JSON = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
 
 VERSION_RE = re.compile(
     r'^version\s*=\s*["\']([^"\']+)["\']\s*$',
@@ -102,10 +103,35 @@ def claude_plugin_json_paths() -> list[Path]:
     return paths
 
 
+def codex_plugin_json_paths() -> list[Path]:
+    """Return every portable root ``plugin.json`` listed in the marketplace."""
+    if not CODEX_MARKETPLACE_JSON.is_file():
+        return []
+    marketplace = _load_json(CODEX_MARKETPLACE_JSON)
+    paths: list[Path] = []
+    plugins = marketplace.get("plugins")
+    if not isinstance(plugins, list):
+        return paths
+    for entry in plugins:
+        if not isinstance(entry, dict):
+            continue
+        source = entry.get("source")
+        rel = source.get("path") if isinstance(source, dict) else source
+        if not isinstance(rel, str) or not rel.startswith("./") or ".." in rel:
+            continue
+        paths.append(REPO_ROOT / rel[2:] / "plugin.json")
+    return paths
+
+
 def sync_plugin_jsons(version: str, *, check_only: bool) -> list[Path]:
     """Update each plugin.json version. Return paths that needed a change."""
     dirty: list[Path] = []
-    for path in [*plugin_json_paths(), *claude_plugin_json_paths()]:
+    all_paths = [
+        *plugin_json_paths(),
+        *claude_plugin_json_paths(),
+        *codex_plugin_json_paths(),
+    ]
+    for path in all_paths:
         data = _load_json(path)
         current = str(data.get("version") or "")
         if current == version:

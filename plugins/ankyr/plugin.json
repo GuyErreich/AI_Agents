@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr",
+  "version": "1.15.0-dev",
+  "description": "Ankyr core — engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules. Project standards win; this plugin is the fallback.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "engineering",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr",
+        "shortDescription": "Ankyr core: engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules.",
+        "longDescription": "Ankyr core — engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules. Project standards win; this plugin is the fallback.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

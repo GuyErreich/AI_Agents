@@ -4,7 +4,7 @@
     "name": "Guy Erreich"
   },
   "metadata": {
-    "description": "Ankyr \u2014 portable agent skills, rules, subagents, and review-loop hooks for Cursor, Claude Code, and other harnesses. Project standards first; plugin defaults as fallback.",
+    "description": "Ankyr \u2014 portable agent skills, rules, subagents, and review-loop hooks for Cursor, Claude Code, Codex, and other harnesses. Project standards first; plugin defaults as fallback.",
     "version": "1.15.0-dev",
     "pluginRoot": "plugins"
   },
