@@ -4,7 +4,7 @@ Portable agent plugins: the same skills, rules, subagents, and review-loop hooks
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
 
-> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, the Cursor, Claude Code, and Codex installs below and the skills-only installer are supported. The OpenCode section will appear here when it lands.
+> **Multi-harness status:** All four installs below — Cursor, Claude Code, Codex, and OpenCode — plus the skills-only installer are supported, generated from one canonical plugin tree.
 
 Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page shows one card per plugin with search and a kind filter, and opens details in a panel. The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. The catalog ships in three channels on the one Pages site: production at the root (from `main`), plus [staging](https://guyerreich.github.io/AI_Agents/staging/) and [dev](https://guyerreich.github.io/AI_Agents/dev/) in subfolders. Staging and production refresh when their release workflows succeed (`.github/workflows/pages.yml`); dev refreshes on every push to `dev`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
@@ -56,7 +56,7 @@ Claude rules are separate because Claude plugins cannot ship rules: `scripts/ins
 ```text
 Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
 Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
-Preview the destinations and shared folders, then install my selection, install the Claude rules for my selected plugins, install the Codex instruction bundles and subagent TOML files where Codex is selected, and verify each selected agent has a single entry for each skill.
+Preview the destinations and shared folders, then install my selection, install the Claude rules for my selected plugins, install the Codex instruction bundles and subagent TOML files where Codex is selected, register the generated OpenCode packages where OpenCode is selected, and verify each selected agent has a single entry for each skill.
 ```
 
 ## Install in Cursor
@@ -135,6 +135,25 @@ codex plugin add ankyr-review@ankyr
 
 Codex copies installed plugins into its cache (`~/.codex/plugins/cache/ankyr/<plugin>/<version>/`), so refresh the marketplace and reinstall after pulling a new release, then start a new session. Always-on rules are generated as `dist/codex/instructions/<plugin>.md` for the `AGENTS.md` chain; subagents are generated as TOML under `dist/codex/agents/<plugin>/` for `~/.codex/agents/` or `.codex/agents/`. Skills marked explicit-only in the canonical tree carry Codex `agents/openai.yaml` metadata that keeps them out of implicit invocation.
 
+## Install in OpenCode
+
+Each plugin ships as a generated OpenCode v2 package under `dist/opencode/<plugin>/` (`package.json`, `index.ts`, bundled skills and hook scripts). Copy the package directory into your project and list the directory in `opencode.jsonc` — a file-path entry is rejected:
+
+```bash
+mkdir -p .opencode/plugins
+cp -R /absolute/path/to/AI_Agents/dist/opencode/ankyr-review .opencode/plugins/ankyr-review
+cp -R /absolute/path/to/AI_Agents/dist/opencode/ankyr .opencode/plugins/ankyr
+```
+
+```jsonc
+{
+  "plugins": ["./.opencode/plugins/ankyr", "./.opencode/plugins/ankyr-review"],
+  "instructions": ["/absolute/path/to/AI_Agents/dist/opencode/ankyr/instructions.md"]
+}
+```
+
+The package registers its skills (explicit-only skills get `autoinvoke: false`) and agents (`pr-reviewer`, `pr-fixer` as subagents) through the v2 plugin API, and wires the shell/file hooks to the bundled Python scripts. Plugins with always-on rules (`ankyr`, `ankyr-writing`) also ship `instructions.md` for the `instructions` config; merge it into `AGENTS.md` instead if you prefer one file. The subagent lifecycle and session-stop hooks have no OpenCode v2 equivalent and are listed as unwired at the end of the generated `index.ts`, so review-loop budget enforcement does not run under OpenCode yet. The same package directory is what OpenCode's package installer consumes once the packages are published to npm as `opencode-<plugin>`.
+
 ## Release channels
 
 | Channel | Branch | Tags | Purpose |
@@ -152,11 +171,12 @@ marketplace.yaml                  # canonical marketplace metadata (generator in
 .cursor-plugin/marketplace.json   # Cursor GitHub / team import (generated)
 .claude-plugin/marketplace.json   # Claude Code marketplace (generated)
 scripts/harness/                  # neutral metadata model + provider renderers
-scripts/build_harness.py          # generates Cursor + Claude manifests/hooks/agents/rules
+scripts/build_harness.py          # generates all provider manifests/hooks/agents/rules/packages
 dist/claude/rules/                # generated Claude rule copies (globs → paths)
 dist/codex/agents/                # generated Codex subagent TOML files
 dist/codex/instructions/          # generated always-on AGENTS.md bundles
 .agents/plugins/marketplace.json  # Codex marketplace
+dist/opencode/<plugin>/           # generated OpenCode v2 packages (skills, hooks, instructions)
 plugins/ankyr/                    # core + floor rules (no hooks/agents)
 plugins/ankyr-review/             # review skills, agents, hooks
 plugins/ankyr-git/                # CI milestone skills + pr-splitter agent

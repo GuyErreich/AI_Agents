@@ -756,6 +756,7 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
     check_manifest_paths(_rel(manifest_path), manifest, errors)
     check_logo(plugin_root, manifest, errors)
     check_codex_manifest(plugin_root, errors)
+    check_opencode_package(plugin_root, errors)
 
     skills_dir = plugin_root / "skills"
     skill_files = sorted(skills_dir.rglob("SKILL.md")) if skills_dir.is_dir() else []
@@ -1001,6 +1002,50 @@ def check_codex_marketplace(errors: list[str]) -> None:
             errors.append(
                 f"{_rel(path)}: plugins[{index}].policy.installation is required"
             )
+
+
+def check_opencode_package(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated OpenCode package when it exists."""
+    package_dir = REPO_ROOT / "dist" / "opencode" / plugin_root.name
+    path = package_dir / "package.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != f"opencode-{plugin_root.name}":
+        errors.append(f"{_rel(path)}: name must be opencode-{plugin_root.name}")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    exports = data.get("exports")
+    entry = exports.get(".") if isinstance(exports, dict) else None
+    if entry != "./index.ts":
+        errors.append(f"{_rel(path)}: exports['.'] must be ./index.ts")
+        return
+    index_path = package_dir / "index.ts"
+    if not index_path.is_file():
+        errors.append(f"{_rel(index_path)}: generated entry point missing")
+        return
+    text = index_path.read_text(encoding="utf-8")
+    if "Plugin.define" not in text:
+        errors.append(f"{_rel(index_path)}: must use Plugin.define")
+    if (plugin_root / "hooks" / "hooks.yaml").is_file() and not (
+        package_dir / "hooks" / "run-python.sh"
+    ).is_file():
+        errors.append(
+            f"{_rel(package_dir / 'hooks' / 'run-python.sh')}: "
+            "bundled hook runner missing"
+        )
 
 
 def check_generated_drift(errors: list[str]) -> None:

@@ -49,6 +49,7 @@ def test_sync_updates_drifted_json(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(sync_version, "plugin_json_paths", lambda: [plugin])
     monkeypatch.setattr(sync_version, "claude_plugin_json_paths", lambda: [])
     monkeypatch.setattr(sync_version, "codex_plugin_json_paths", lambda: [])
+    monkeypatch.setattr(sync_version, "opencode_package_json_paths", lambda: [])
 
     assert sync_version.main(["--check"]) == 1
     assert sync_version.main([]) == 0
@@ -113,3 +114,29 @@ def test_codex_plugin_paths_come_from_marketplace(tmp_path: Path, monkeypatch) -
         tmp_path / "plugins" / "demo" / "plugin.json",
         tmp_path / "plugins" / "plain" / "plugin.json",
     ]
+
+
+def test_opencode_package_paths_glob_dist_tree(tmp_path: Path, monkeypatch) -> None:
+    """OpenCode packages are discovered under dist/opencode/*/package.json."""
+    root = tmp_path / "dist" / "opencode"
+    for name in ("demo", "other"):
+        package_dir = root / name
+        package_dir.mkdir(parents=True)
+        (package_dir / "package.json").write_text("{}\n", encoding="utf-8")
+    (root / "stray.json").write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(sync_version, "REPO_ROOT", tmp_path)
+
+    paths = sync_version.opencode_package_json_paths()
+
+    assert paths == [
+        root / "demo" / "package.json",
+        root / "other" / "package.json",
+    ]
+
+
+def test_opencode_package_paths_missing_tree_is_empty(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(sync_version, "REPO_ROOT", tmp_path)
+
+    assert sync_version.opencode_package_json_paths() == []

@@ -123,6 +123,14 @@ def codex_plugin_json_paths() -> list[Path]:
     return paths
 
 
+def opencode_package_json_paths() -> list[Path]:
+    """Return every generated OpenCode ``package.json`` under ``dist/opencode``."""
+    root = REPO_ROOT / "dist" / "opencode"
+    if not root.is_dir():
+        return []
+    return sorted(root.glob("*/package.json"))
+
+
 def sync_plugin_jsons(version: str, *, check_only: bool) -> list[Path]:
     """Update each plugin.json version. Return paths that needed a change."""
     dirty: list[Path] = []
@@ -130,6 +138,7 @@ def sync_plugin_jsons(version: str, *, check_only: bool) -> list[Path]:
         *plugin_json_paths(),
         *claude_plugin_json_paths(),
         *codex_plugin_json_paths(),
+        *opencode_package_json_paths(),
     ]
     for path in all_paths:
         data = _load_json(path)

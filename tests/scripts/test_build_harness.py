@@ -31,6 +31,9 @@ from harness.render import (
     cursor_manifest,
     cursor_marketplace,
     dump_json,
+    opencode_entry,
+    opencode_files,
+    opencode_package_json,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -673,3 +676,153 @@ def test_codex_outputs_wire_manifest_hooks_agents_and_metadata(
     assert plugin_dir / "skills" / "demo-skill" / "agents" / "openai.yaml" in outputs
     assert tmp_path / "dist" / "codex" / "agents" / "demo" / "helper.toml" in outputs
     assert plugin_dir / ".claude-plugin" / "plugin.json" not in outputs
+
+
+def test_opencode_package_json_shape() -> None:
+    plugin = load_plugin(REPO_ROOT / "plugins" / "ankyr-git")
+
+    rendered = opencode_package_json(plugin, "1.2.3")
+
+    assert rendered == {
+        "name": "opencode-ankyr-git",
+        "version": "1.2.3",
+        "type": "module",
+        "exports": {".": "./index.ts"},
+        "dependencies": {"@opencode/plugin": "latest"},
+    }
+
+
+def test_opencode_entry_registers_agents_skills_and_hooks(
+    tmp_path: Path,
+) -> None:
+    plugin_dir = write_plugin(
+        tmp_path,
+        agents=True,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "beforeShellExecution": [
+                    {
+                        "command": "bash ./hooks/run-python.sh guard.py",
+                        "failClosed": True,
+                    }
+                ],
+                "subagentStart": [{"command": "bash ./hooks/run-python.sh budget.py"}],
+            },
+        },
+    )
+    (plugin_dir / "agents" / "helper.md").write_text(
+        "---\nname: helper\ndescription: Helps out\n---\n\nDo the thing.\n",
+        encoding="utf-8",
+    )
+    (plugin_dir / "skills" / "demo-skill" / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: Explicit\n"
+        "disable-model-invocation: true\n---\n\n# Skill body\n",
+        encoding="utf-8",
+    )
+    plugin = load_plugin(plugin_dir)
+
+    rendered = opencode_entry(plugin)
+
+    assert 'id: "demo"' in rendered
+    assert "Plugin.define" in rendered
+    assert '"id": "helper"' in rendered
+    assert '"description": "Helps out"' in rendered
+    assert "Do the thing." in rendered
+    assert '"id": "demo-skill"' in rendered
+    assert '"explicitOnly": true' in rendered
+    assert "# Skill body" in rendered
+    assert '"event": "beforeShellExecution"' in rendered
+    assert '"script": "guard.py"' in rendered
+    assert '"failClosed": true' in rendered
+    assert "// - `subagentStart` (budget.py)" in rendered
+    assert "__AGENTS__" not in rendered
+    assert "__SKILLS__" not in rendered
+    assert "__HOOKS__" not in rendered
+    assert "__UNWIRED__" not in rendered
+    assert "__PLUGIN__" not in rendered
+
+
+def test_opencode_entry_without_hooks_omits_unwired_note(tmp_path: Path) -> None:
+    plugin = load_plugin(write_plugin(tmp_path))
+
+    rendered = opencode_entry(plugin)
+
+    assert "Unwired neutral hook events" not in rendered
+    assert "__UNWIRED__" not in rendered
+    assert rendered.endswith("\n")
+
+
+def test_opencode_entry_rejects_non_runner_hook_command(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {"beforeShellExecution": [{"command": "bash ./hooks/guard.py"}]},
+        },
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    with pytest.raises(ModelError, match="run-python"):
+        opencode_entry(plugin)
+
+
+def test_opencode_files_bundles_skills_hooks_and_instructions(
+    tmp_path: Path,
+) -> None:
+    plugin_dir = write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "beforeShellExecution": [
+                    {"command": "bash ./hooks/run-python.sh guard.py"}
+                ]
+            },
+        },
+        rules={
+            "group/always.mdc": (
+                "---\ndescription: Always\nalwaysApply: true\n---\n\n# Always\n"
+            ),
+        },
+    )
+    (plugin_dir / "hooks" / "run-python.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    (plugin_dir / "hooks" / "guard.py").write_text("# guard\n", encoding="utf-8")
+    (plugin_dir / "skills" / "demo-skill" / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: Explicit\n"
+        "disable-model-invocation: true\n---\n\n# Skill\n",
+        encoding="utf-8",
+    )
+    (plugin_dir / "skills" / "demo-skill" / "agents").mkdir()
+    (plugin_dir / "skills" / "demo-skill" / "agents" / "openai.yaml").write_text(
+        "policy:\n  allow_implicit_invocation: false\n", encoding="utf-8"
+    )
+    plugin = load_plugin(plugin_dir)
+
+    rendered = opencode_files(plugin, "1.2.3")
+
+    assert json.loads(rendered["package.json"])["name"] == "opencode-demo"
+    assert "index.ts" in rendered
+    assert "# Always" in rendered["instructions.md"]
+    assert "skills/demo-skill/SKILL.md" in rendered
+    assert "skills/demo-skill/agents/openai.yaml" not in rendered
+    assert rendered["hooks/run-python.sh"] == "#!/bin/sh\n"
+    assert rendered["hooks/guard.py"] == "# guard\n"
+    assert "hooks/hooks.yaml" not in rendered
+
+
+def test_opencode_outputs_wire_package_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_plugin(tmp_path)
+    write_marketplace(tmp_path)
+    monkeypatch.setattr(build_harness, "REPO_ROOT", tmp_path)
+    market = load_marketplace(tmp_path)
+
+    outputs = build_harness.build_outputs(market, "1.0.0", "opencode")
+
+    package_root = tmp_path / "dist" / "opencode" / "demo"
+    assert package_root / "package.json" in outputs
+    assert package_root / "index.ts" in outputs
+    assert package_root / "skills" / "demo-skill" / "SKILL.md" in outputs
+    assert tmp_path / ".cursor-plugin" / "marketplace.json" not in outputs
