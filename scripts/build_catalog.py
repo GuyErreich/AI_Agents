@@ -5,8 +5,9 @@
 
 """Build the static plugin catalog published on GitHub Pages.
 
-Reads the marketplace manifest, each plugin manifest, the frontmatter of every
-skill, rule, and agent, and the plugin hook table, then fills the hand-written
+Reads the canonical marketplace and plugin metadata (``marketplace.yaml`` and
+``plugins/<name>/plugin.yaml``), the frontmatter of every skill, rule, and
+agent, and the neutral plugin hook table, then fills the hand-written
 shell in ``catalog/`` (placeholders for the plugin index and detail sections)
 and writes ``site/index.html`` plus copies of the CSS, script, and plugin logos.
 Nothing is hand-written per plugin, so the page cannot drift from the tree it
@@ -21,21 +22,26 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 import re
 import shutil
 import sys
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+
+import yaml
 
 from frontmatter import parse_frontmatter as _parse_frontmatter_impl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "site"
 TEMPLATE_DIR = REPO_ROOT / "catalog"
-MARKETPLACE_REL = Path(".cursor-plugin") / "marketplace.json"
+MARKETPLACE_REL = Path("marketplace.yaml")
+PLUGIN_REL = Path("plugin.yaml")
+HOOKS_REL = Path("hooks") / "hooks.yaml"
+PYPROJECT_REL = Path("pyproject.toml")
 DEFAULT_SOURCE_REF = "dev"
 DEFAULT_CHANNEL = "dev"
 CHANNEL_ORDER: tuple[str, ...] = ("production", "staging", "dev")
@@ -49,8 +55,8 @@ PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 LOGO_SCHEMES: tuple[str, ...] = ("dark", "light")
 
-# Shelf order is fixed here; the order of plugins inside a shelf follows the
-# marketplace manifest.
+# Shelf order is fixed here; the order of plugins inside a shelf follows
+# the canonical marketplace plugin order.
 SHELF_ORDER: tuple[str, ...] = ("Core", "Workflow", "Stacks")
 SHELF_BY_PLUGIN: dict[str, str] = {
     "ankyr": "Core",
@@ -122,16 +128,35 @@ def _rel(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def _load_object(path: Path, root: Path) -> dict[str, object]:
+def _load_yaml(path: Path, root: Path) -> dict[str, object]:
     try:
-        data: object = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise CatalogError(f"missing {_rel(path, root)}") from None
-    except json.JSONDecodeError as exc:
-        raise CatalogError(f"invalid JSON {_rel(path, root)}: {exc}") from exc
+    try:
+        data: object = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise CatalogError(f"invalid YAML {_rel(path, root)}: {exc}") from exc
     if not isinstance(data, dict):
         raise CatalogError(f"{_rel(path, root)}: root must be an object")
     return cast(dict[str, object], data)
+
+
+def _project_version(root: Path) -> str:
+    """Return the version from ``pyproject.toml`` under ``root``."""
+    path = root / PYPROJECT_REL
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise CatalogError(f"missing {_rel(path, root)}") from None
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise CatalogError(f"invalid TOML {_rel(path, root)}: {exc}") from exc
+    project = data.get("project")
+    if not isinstance(project, dict):
+        raise CatalogError(f"{_rel(path, root)}: project must be an object")
+    return _text(project.get("version"))
 
 
 def _text(value: object) -> str:
@@ -177,14 +202,11 @@ def _load_agents(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
     )
 
 
-def _load_hooks(
-    plugin_dir: Path, manifest: dict[str, object], root: Path
-) -> tuple[Supply, ...]:
-    hooks_rel = _text(manifest.get("hooks"))
-    if not hooks_rel:
+def _load_hooks(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
+    hooks_path = plugin_dir / HOOKS_REL
+    if not hooks_path.is_file():
         return ()
-    hooks_path = plugin_dir / hooks_rel
-    events = _load_object(hooks_path, root).get("hooks")
+    events = _load_yaml(hooks_path, root).get("hooks")
     if not isinstance(events, dict):
         raise CatalogError(f"{_rel(hooks_path, root)}: hooks must be an object")
     hooks: list[Supply] = []
@@ -202,53 +224,48 @@ def _load_hooks(
 
 
 def _load_plugin(
-    entry: dict[str, object],
+    slug: str,
     plugin_root: Path,
     root: Path,
     source_ref: str = DEFAULT_SOURCE_REF,
 ) -> Plugin:
-    slug = _text(entry.get("name"))
-    source = _text(entry.get("source"))
-    if not slug or not source:
-        raise CatalogError("marketplace plugin needs both name and source")
     shelf = SHELF_BY_PLUGIN.get(slug)
     if shelf is None:
         raise CatalogError(f"plugin {slug!r} has no shelf in SHELF_BY_PLUGIN")
-    plugin_dir = plugin_root / source
-    manifest = _load_object(plugin_dir / ".cursor-plugin" / "plugin.json", root)
-    repository = _text(manifest.get("repository")).rstrip("/")
+    plugin_dir = plugin_root / slug
+    meta = _load_yaml(plugin_dir / PLUGIN_REL, root)
+    declared = _text(meta.get("name"))
+    if declared != slug:
+        raise CatalogError(
+            f"{_rel(plugin_dir / PLUGIN_REL, root)}: name {declared!r} != {slug!r}"
+        )
+    repository = _text(meta.get("repository")).rstrip("/")
     return Plugin(
         slug=slug,
-        display_name=_text(manifest.get("displayName")) or slug,
-        description=_text(manifest.get("description")),
+        display_name=_text(meta.get("displayName")) or slug,
+        description=_text(meta.get("description")),
         shelf=shelf,
-        source_url=f"{repository}/tree/{source_ref}/plugins/{source}",
+        source_url=f"{repository}/tree/{source_ref}/plugins/{slug}",
         skills=_load_skills(plugin_dir, root),
         rules=_load_rules(plugin_dir, root),
         agents=_load_agents(plugin_dir, root),
-        hooks=_load_hooks(plugin_dir, manifest, root),
+        hooks=_load_hooks(plugin_dir, root),
     )
 
 
 def load_catalog(
     root: Path = REPO_ROOT, source_ref: str = DEFAULT_SOURCE_REF
 ) -> Catalog:
-    """Read the marketplace under ``root`` and return every plugin it lists."""
-    marketplace = _load_object(root / MARKETPLACE_REL, root)
-    raw_metadata = marketplace.get("metadata")
-    metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
-    plugin_root = root / (_text(metadata.get("pluginRoot")) or ".")
-    entries = marketplace.get("plugins")
-    if not isinstance(entries, list) or not entries:
+    """Read the canonical marketplace under ``root`` and list every plugin."""
+    marketplace = _load_yaml(root / MARKETPLACE_REL, root)
+    plugin_root = root / (_text(marketplace.get("pluginRoot")) or ".")
+    order = marketplace.get("pluginOrder")
+    slugs = [_text(entry) for entry in order] if isinstance(order, list) else []
+    slugs = [slug for slug in slugs if slug]
+    if not slugs:
         raise CatalogError(f"{MARKETPLACE_REL.as_posix()}: no plugins listed")
-    plugins = tuple(
-        _load_plugin(entry, plugin_root, root, source_ref)
-        for entry in entries
-        if isinstance(entry, dict)
-    )
-    if not plugins:
-        raise CatalogError(f"{MARKETPLACE_REL.as_posix()}: no plugins listed")
-    return Catalog(version=_text(metadata.get("version")), plugins=plugins)
+    plugins = tuple(_load_plugin(slug, plugin_root, root, source_ref) for slug in slugs)
+    return Catalog(version=_project_version(root), plugins=plugins)
 
 
 def _e(value: str) -> str:
