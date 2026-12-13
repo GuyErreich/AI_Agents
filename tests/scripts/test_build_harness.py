@@ -569,7 +569,7 @@ def test_codex_hooks_translate_events_and_resolve_plugin_root(
     assert handler["command"] == 'bash "${PLUGIN_ROOT}"/hooks/guard.py'
     assert "onFailure" not in handler
     post = hooks["PostToolUse"]
-    assert [group["matcher"] for group in post] == ["Write|Edit", "Bash"]
+    assert [group["matcher"] for group in post] == ["apply_patch|Write|Edit", "Bash"]
     assert hooks["SubagentStop"][0]["matcher"] == "pr-reviewer"
     assert "loop_limit" not in hooks["Stop"][0]["hooks"][0]
 
@@ -583,6 +583,21 @@ def test_codex_hooks_reject_unmapped_event(tmp_path: Path) -> None:
 
     with pytest.raises(ModelError, match="no Codex mapping"):
         codex_hooks(plugin)
+
+
+def test_review_budget_runs_before_native_agent_launch() -> None:
+    plugin = load_plugin(REPO_ROOT / "plugins" / "ankyr-review")
+
+    claude = claude_hooks(plugin)
+    codex = codex_hooks(plugin)
+
+    assert claude is not None and codex is not None
+    for rendered, matcher in ((claude, "Agent|Task"), (codex, "Agent|spawn_agent")):
+        hooks = rendered["hooks"]
+        assert hooks["PreToolUse"][0]["matcher"] == matcher
+        command = hooks["PreToolUse"][0]["hooks"][0]["command"]
+        assert command.endswith("review_loop_budget.py")
+        assert hooks["SubagentStart"][0]["hooks"][0]["command"] == command
 
 
 def test_codex_agents_render_toml(tmp_path: Path) -> None:
@@ -826,3 +841,15 @@ def test_opencode_outputs_wire_package_tree(
     assert package_root / "index.ts" in outputs
     assert package_root / "skills" / "demo-skill" / "SKILL.md" in outputs
     assert tmp_path / ".cursor-plugin" / "marketplace.json" not in outputs
+
+
+def test_opencode_filters_only_workflows_with_unsupported_hook_requirements() -> None:
+    plugin = load_plugin(REPO_ROOT / "plugins" / "ankyr-review")
+
+    output = opencode_entry(plugin)
+
+    assert '"id": "ankyr-ci-pr-review-loop"' not in output
+    assert '"id": "ankyr-ci-local-review-loop"' in output
+    assert '"id": "ankyr-reviewer"' in output
+    assert '"ankyr-ci-pr-review-loop": [' in output
+    assert 'event.action === "skill"' in output

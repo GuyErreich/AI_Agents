@@ -27,7 +27,9 @@ def npm_project(gate_home: Path) -> Path:
 @pytest.fixture()
 def uv_project(gate_home: Path) -> Path:
     """Seed a minimal uv project."""
-    (gate_home / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.1.0"\n')
+    (gate_home / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "0.1.0"\n'
+    )
     (gate_home / "uv.lock").write_text("version = 1\n")
     return gate_home
 
@@ -236,3 +238,36 @@ class TestStateRoundTrip:
         assert raw["pending"] is True
         assert raw["ecosystem"] == "npm"
         assert "package.json" in raw["paths"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"tool_name": "Write", "tool_input": {"file_path": "package.json"}},
+        {
+            "tool_name": "apply_patch",
+            "tool_input": {
+                "command": "*** Begin Patch\n*** Update File: package.json\n"
+            },
+        },
+        {
+            "tool_name": "Bash",
+            "tool_input": {"command": "npm install package"},
+            "tool_response": {"stdout": "added 1 package"},
+        },
+    ],
+)
+def test_native_posttooluse_records_pending_review(
+    npm_project: Path, payload: dict
+) -> None:
+    assert gate.dispatch({"hook_event_name": "PostToolUse", **payload}) == {}
+    assert gate.load_gate_state()["pending"] is True
+
+
+def test_native_stop_requests_one_follow_up(npm_project: Path) -> None:
+    gate.mark_pending(["package.json"], ecosystem="npm")
+    stop = {"hook_event_name": "Stop"}
+    result = gate.dispatch(stop)
+    assert result["decision"] == "block"
+    assert "npm audit" in result["reason"]
+    assert gate.dispatch({**stop, "stop_hook_active": True}) == {}

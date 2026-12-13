@@ -69,6 +69,19 @@ def split_frontmatter(text: str, source: Path) -> tuple[JsonObject, str]:
     return cast(JsonObject, parsed), text[match.end() :]
 
 
+def required_skill_hooks(fields: JsonObject, source: Path) -> frozenset[str]:
+    """Return lifecycle events declared as prerequisites for a skill."""
+    metadata = fields.get("metadata")
+    value = metadata.get("ankyr/required-hooks") if isinstance(metadata, dict) else None
+    if value is None:
+        return frozenset()
+    if not isinstance(value, str) or not all(part.strip() for part in value.split(",")):
+        raise ModelError(
+            f"{source}: ankyr/required-hooks must list events separated by commas"
+        )
+    return frozenset(part.strip() for part in value.split(","))
+
+
 def _as_globs(value: JsonValue, source: Path) -> tuple[str, ...]:
     if value is None:
         return ()

@@ -277,3 +277,189 @@ def test_restore_removes_skills_added_after_the_backup(tmp_path: Path) -> None:
 
     assert (dest / "one" / "SKILL.md").is_file()
     assert not (dest / "two").exists()
+
+
+def test_update_refreshes_resources_and_keeps_recorded_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "source"
+    dest = tmp_path / "installed"
+    write_repo(repo, "1.0.0", {"one": "Skill body.", "two": "Unselected."})
+    monkeypatch.setattr(install_skills, "REPO_ROOT", repo)
+    args = ["--dest", str(dest)]
+    assert install_skills.main([*args, "--skill", "one"]) == 0
+
+    write_repo(repo, "1.1.0", {"one": "Skill body.", "two": "Unselected."})
+    reference = repo / "plugins/demo/skills/one/references/notes.md"
+    reference.write_text("Updated reference.\n", encoding="utf-8")
+    assert install_skills.main([*args, "--check"]) == 1
+    assert install_skills.main([*args, "--update"]) == 0
+    assert install_skills.main([*args, "--check"]) == 0
+    assert (dest / "one/references/notes.md").read_text() == "Updated reference.\n"
+    assert not (dest / "two").exists()
+    assert install_skills.main([*args, "--restore"]) == 0
+    assert (dest / "one/references/notes.md").read_text() == "notes for one\n"
+    assert not (dest / "two").exists()
+
+
+def test_update_and_restore_preserve_script_executable_bits(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    dest = tmp_path / "installed"
+    write_repo(repo, "1.0.0", {"one": "Skill body."})
+    script = repo / "plugins/demo/skills/one/scripts/run.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    script.chmod(0o644)
+    install_repo(repo, dest)
+
+    script.chmod(0o755)
+    assert install_skills.check(dest, skills_for(repo))
+    install_repo(repo, dest)
+
+    installed = dest / "one/scripts/run.sh"
+    assert installed.stat().st_mode & 0o111 == 0o111
+    assert install_skills.check(dest, skills_for(repo)) == []
+    install_skills.restore(dest)
+    assert installed.stat().st_mode & 0o111 == 0
+
+
+def test_partial_activation_restores_previous_skill_files_and_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    dest = tmp_path / "installed"
+    write_repo(repo, "1.0.0", {"one": "original one", "two": "original two"})
+    install_repo(repo, dest)
+    manifest = dest / install_skills.MANIFEST_NAME
+    previous = manifest.read_bytes()
+    write_repo(repo, "1.1.0", {"one": "updated one", "two": "updated two"})
+
+    real_rename = Path.rename
+
+    def fail_second_publish(path: Path, target: Path) -> Path:
+        if path.parent.name.startswith(".ankyr-stage-") and target == dest / "two":
+            raise OSError("publish failed")
+        return real_rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", fail_second_publish)
+    with pytest.raises(OSError, match="publish failed"):
+        install_repo(repo, dest)
+    assert "original one" in (dest / "one/SKILL.md").read_text()
+    assert "original two" in (dest / "two/SKILL.md").read_text()
+    assert manifest.read_bytes() == previous
+    assert not list(dest.glob(".ankyr-stage-*"))
+
+
+def test_multi_agent_preview_and_install_share_native_roots(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path / "consumer"
+    project.mkdir()
+    args = [
+        "--skill",
+        "ankyr-react",
+        "--scope",
+        "project",
+        "--project",
+        str(project),
+        "--target",
+        "codex",
+        "--target",
+        "cursor",
+        "--target",
+        "opencode",
+        "--target",
+        "claude",
+    ]
+    assert install_skills.main([*args, "--dry-run"]) == 0
+    preview = capsys.readouterr().out
+    assert "Codex, Cursor, OpenCode" in preview
+    assert not list(project.iterdir())
+
+    assert install_skills.main(args) == 0
+    assert (project / ".agents/skills/ankyr-react/SKILL.md").is_file()
+    assert (project / ".claude/skills/ankyr-react/SKILL.md").is_file()
+    assert not (project / ".cursor").exists()
+    assert not (project / ".opencode").exists()
+
+
+def test_later_target_conflict_leaves_earlier_target_unmodified(
+    tmp_path: Path,
+) -> None:
+    existing = tmp_path / ".agents/skills/ankyr-react"
+    existing.mkdir(parents=True)
+    (existing / "SKILL.md").write_text("user content", encoding="utf-8")
+    assert (
+        install_skills.main(
+            [
+                "--skill",
+                "ankyr-react",
+                "--scope",
+                "project",
+                "--project",
+                str(tmp_path),
+                "--target",
+                "claude",
+                "--target",
+                "codex",
+            ]
+        )
+        == 1
+    )
+    assert not (tmp_path / ".claude").exists()
+    assert (existing / "SKILL.md").read_text(encoding="utf-8") == "user content"
+
+
+def test_opencode_selection_rejects_pr_loop_before_writing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        install_skills.main(
+            [
+                "--skill",
+                "ankyr-ci-pr-review-loop",
+                "--scope",
+                "project",
+                "--project",
+                str(tmp_path),
+                "--target",
+                "codex",
+                "--target",
+                "opencode",
+            ]
+        )
+        == 1
+    )
+    assert "subagentStart, subagentStop" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
+def test_project_install_refuses_existing_user_skill_for_same_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    project.mkdir()
+    existing = home / ".cursor/skills/ankyr-react/SKILL.md"
+    existing.parent.mkdir(parents=True)
+    existing.write_text("user skill", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    result = install_skills.main(
+        [
+            "--skill",
+            "ankyr-react",
+            "--scope",
+            "project",
+            "--project",
+            str(project),
+            "--target",
+            "codex",
+            "--target",
+            "cursor",
+        ]
+    )
+
+    assert result == 1
+    assert str(existing) in capsys.readouterr().err
+    assert list(project.iterdir()) == []
+    assert existing.read_text(encoding="utf-8") == "user skill"

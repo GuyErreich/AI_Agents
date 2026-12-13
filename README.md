@@ -24,7 +24,7 @@ Plugins:
 
 ## Install skills in any agent
 
-The skills-only installer copies whole skill directories (`SKILL.md` plus `references/`, `assets/`, and `scripts/`) into a harness-native folder and records what it owns. It works with Claude Code, Codex, Cursor, and OpenCode, and it refuses to overwrite a skill it did not install, so each skill ID keeps one effective source.
+The skills-only installer copies whole skill directories (`SKILL.md` plus `references/`, `assets/`, and `scripts/`) into native discovery folders and records what it owns. Use repeatable `--target` flags to share a folder where agents can read the same copy. The installer reports the folders and their readers and checks for unowned skills at the destinations before writing.
 
 | Agent | User scope | Project scope |
 |---|---|---|
@@ -34,29 +34,46 @@ The skills-only installer copies whole skill directories (`SKILL.md` plus `refer
 | OpenCode | `~/.config/opencode/skills/` | `.opencode/skills/` |
 
 ```bash
-# Everything, into the shared root Codex, Cursor, and OpenCode can read
-uv run python scripts/install_skills.py --all --target agents
-
 # One skill for Claude Code, user scope
 uv run python scripts/install_skills.py --skill ankyr-react --target claude
 
+# One project selection for all four agents
+uv run python scripts/install_skills.py --skill ankyr-react --scope project \
+  --target claude --target codex --target cursor --target opencode --dry-run
+
 # Preview, verify, update, remove, restore
 uv run python scripts/install_skills.py --plugin ankyr-git --dry-run
-uv run python scripts/install_skills.py --all --check
+uv run python scripts/install_skills.py --check
+uv run python scripts/install_skills.py --update
 uv run python scripts/install_skills.py --remove
 uv run python scripts/install_skills.py --restore
 ```
 
-The installer writes `.ankyr-install.json` in the destination with the release version, selected plugins, and each skill's source. `--check` compares installed files to the source, `--remove` deletes only installer-owned skills, and `--restore` returns the most recent backup made before an update.
+The installer writes `.ankyr-install.json` in the destination with the release version, selected plugins, and each skill's source. `--check` compares the recorded selection to this checkout, `--update` refreshes those same skill IDs from this checkout, and `--restore` reinstates the most recent backup. `--remove` deletes installer-owned skills. Supply the same target and scope flags for each operation.
+
+The four-agent example uses `.claude/skills/` for Claude Code and `.agents/skills/` for Codex and Cursor. OpenCode reads both and resolves one entry per ID. Pass the same command without `--dry-run` to install. If a selected agent can already discover a copy in another standard skill folder, the installer reports that path and stops. Use the doctor to check the sources that Codex and OpenCode actually load, including native plugin entries.
+
+When OpenCode is an explicit target, the installer rejects selections that include the PR review loop. Select specific supported skills for that target. Installing the native OpenCode review package makes local review and the other supported review skills available.
 
 Claude rules are separate because Claude plugins cannot ship rules: `scripts/install_rules.py` copies the generated `dist/claude/rules/` files into `.claude/rules/` or `~/.claude/rules/` with the same check, remove, and restore behavior.
+
+### Check a consumer install
+
+Run the doctor from the Ankyr checkout and point it at the consumer project. Select the installed skill IDs or plugins.
+
+```bash
+uv run python scripts/harness_doctor.py --provider codex --skill ankyr-react --project /path/to/project
+uv run python scripts/harness_doctor.py --provider opencode --plugin ankyr-web --project /path/to/project
+```
+
+The doctor compares runtime-discovered skills with this checkout and lists their source paths. It reports native skill discovery for Codex and OpenCode. Live T3 behavior has a separate verification step.
 
 ### Copyable setup prompt
 
 ```text
 Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
 Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
-Preview the destinations and shared folders, then install my selection, install the Claude rules for my selected plugins, install the Codex instruction bundles and subagent TOML files where Codex is selected, register the generated OpenCode packages where OpenCode is selected, and verify each selected agent has a single entry for each skill.
+Use the matching release's README. For individual skills, preview and run the skills installer with the selected targets. For full plugins, follow each target's native installation steps and include required dependencies and companion files. Check the effective skill sources and report any duplicates or unavailable capabilities.
 ```
 
 ## Install in Cursor
@@ -152,7 +169,9 @@ cp -R /absolute/path/to/AI_Agents/dist/opencode/ankyr .opencode/plugins/ankyr
 }
 ```
 
-The package registers its skills (explicit-only skills get `autoinvoke: false`) and agents (`pr-reviewer`, `pr-fixer` as subagents) through the v2 plugin API, and wires the shell/file hooks to the bundled Python scripts. Plugins with always-on rules (`ankyr`, `ankyr-writing`) also ship `instructions.md` for the `instructions` config; merge it into `AGENTS.md` instead if you prefer one file. The subagent lifecycle and session-stop hooks have no OpenCode v2 equivalent and are listed as unwired at the end of the generated `index.ts`, so review-loop budget enforcement does not run under OpenCode yet. The same package directory is what OpenCode's package installer consumes once the packages are published to npm as `opencode-<plugin>`.
+The package registers its supported skills and subagents through the v2 plugin API and connects shell and file hooks to the bundled Python scripts. Explicit-only skills use `autoinvoke: false`. For plugins with always-on rules (`ankyr`, `ankyr-writing`), add the bundled `instructions.md` to the `instructions` config or merge its content into `AGENTS.md`.
+
+The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The review package omits the skill and denies attempts to load it from an older standalone install. The doctor reports the path of any such copy that remains discoverable. Local review remains available. The generated `index.ts` also lists the unavailable session-stop hook. Once the packages are published to npm, OpenCode's package installer can consume them as `opencode-<plugin>`.
 
 ## Release channels
 

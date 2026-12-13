@@ -22,6 +22,7 @@ from _loop_state import (  # noqa: E402
     allow,
     ask,
     deny,
+    emit,
     is_active,
     load_state,
     read_stdin_json,
@@ -100,11 +101,28 @@ def decide(command: str, state: JsonObject) -> JsonObject:
 def main() -> int:
     """Block dangerous git ops while the review loop is active."""
     event = read_stdin_json()
-    command = str(event.get("command") or "")
+    native = event.get("hook_event_name") == "PreToolUse"
+    tool_input = as_object(event.get("tool_input")) if native else event
+    command = str(tool_input.get("command") or "")
     state = load_state()
     payload = decide(command, as_object(state))
     permission = str(payload.get("permission") or "allow")
-    if permission == "deny":
+    if native:
+        if permission == "allow":
+            return 0  # Defer to the runtime's own approval and permissions.
+        if permission == "ask" and "turn_id" in event:
+            # Codex's PreToolUse parser does not implement asking for approval.
+            permission = "deny"
+        emit(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": permission,
+                    "permissionDecisionReason": payload.get("user_message"),
+                },
+            }
+        )
+    elif permission == "deny":
         deny(
             str(payload.get("user_message") or ""),
             str(payload["agent_message"]) if "agent_message" in payload else None,

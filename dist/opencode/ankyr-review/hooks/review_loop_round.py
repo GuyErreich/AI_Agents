@@ -405,7 +405,11 @@ def main() -> int:
     record_round_cost(state, event, pricing)
     save_state(state)
 
-    emit({"followup_message": decide_round_followup(state, event)})
+    followup = decide_round_followup(state, event)
+    if event.get("hook_event_name") == "SubagentStop":
+        emit({"systemMessage": followup})
+    else:
+        emit({"followup_message": followup})
     return 0
 
 

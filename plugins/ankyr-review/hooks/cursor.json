@@ -4,7 +4,8 @@
     "subagentStart": [
       {
         "command": "bash ./hooks/run-python.sh review_loop_budget.py",
-        "matcher": "pr-reviewer|pr-fixer"
+        "matcher": "pr-reviewer|pr-fixer",
+        "failClosed": true
       }
     ],
     "subagentStop": [

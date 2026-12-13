@@ -3,49 +3,58 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = []
 const SKILLS = [
   {
     "id": "ankyr-python",
     "name": "ankyr-python",
     "description": "Python 3.12+ syntax, typing, imports, and tooling discipline — builtin generics, no Any, Google docstrings, pathlib, Protocol and factory for OOP patterns, uv/ruff/mypy. Use when writing or reviewing .py/.pyi files.",
-    "content": "\n# Python\n\nConcrete language-level rules for Python. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Builtin generics.** Use `list`, `dict`, `tuple`, `set` — never `typing.List`, `typing.Dict`, or other legacy aliases.\n- **Explicit annotations** at every public boundary. Never `Any` or bare `object` — use `TypeAlias`, `NewType`, `Protocol`, or a Pydantic model. See `references/typing-and-models.md`.\n- **`dataclass`** for plain structured data; **Pydantic v2** when parsing or validating external input.\n- **Google-style docstrings** on public modules, classes, and functions, with `Args:` / `Returns:` / `Raises:` when those apply.\n- **Explicit relative imports** within a package; grouped import order (stdlib, third-party, internal); `__all__` for the public surface; do not re-export internals through `__init__.py`. See `references/imports-and-packaging.md`.\n- **`pathlib`**, never `os.path`.\n- **Fail fast** with early returns. Raise semantic custom exceptions, never bare `Exception`; no silent `except: pass`. See `references/errors-and-logging.md`.\n- **OOP shapes.** Express an interface as a `Protocol`, inject collaborators through the constructor, and select the implementation in one factory. A single implementation stays a concrete class or a function. See `references/oop-and-patterns.md`. Function versus object, and which extension axis stays open, are the engineering skill's `references/oop-and-patterns.md`.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n- **Keyword-only arguments** after a bare `*` for multi-argument functions. Optional parameters always carry an explicit default.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Any-free patterns, `TypeAlias` / `NewType` / `Protocol`, dataclass vs Pydantic v2 | `references/typing-and-models.md` |\n| Relative imports, `__all__`, uv and `pyproject.toml` | `references/imports-and-packaging.md` |\n| Fail-fast validation, custom exceptions, logging severity, no `print` | `references/errors-and-logging.md` |\n| `Protocol`, constructor injection, factory, structured method inputs | `references/oop-and-patterns.md` |\n| pytest, pytest-mock, pyfakefs, shared `tests/fixtures/` | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Lint** after Python changes (`ruff`).\n- **Type-check** when Validate includes `mypy` (or the project's equivalent).\n- **Tests** when behavior or fixtures changed.\n- **Audit** when `pyproject.toml` / lockfile changed, and when Validate includes audit at milestones.\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# Python\n\nConcrete language-level rules for Python. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Builtin generics.** Use `list`, `dict`, `tuple`, `set` — never `typing.List`, `typing.Dict`, or other legacy aliases.\n- **Explicit annotations** at every public boundary. Never `Any` or bare `object` — use `TypeAlias`, `NewType`, `Protocol`, or a Pydantic model. See `references/typing-and-models.md`.\n- **`dataclass`** for plain structured data; **Pydantic v2** when parsing or validating external input.\n- **Google-style docstrings** on public modules, classes, and functions, with `Args:` / `Returns:` / `Raises:` when those apply.\n- **Explicit relative imports** within a package; grouped import order (stdlib, third-party, internal); `__all__` for the public surface; do not re-export internals through `__init__.py`. See `references/imports-and-packaging.md`.\n- **`pathlib`**, never `os.path`.\n- **Fail fast** with early returns. Raise semantic custom exceptions, never bare `Exception`; no silent `except: pass`. See `references/errors-and-logging.md`.\n- **OOP shapes.** Express an interface as a `Protocol`, inject collaborators through the constructor, and select the implementation in one factory. A single implementation stays a concrete class or a function. See `references/oop-and-patterns.md`. Function versus object, and which extension axis stays open, are the engineering skill's `references/oop-and-patterns.md`.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n- **Keyword-only arguments** after a bare `*` for multi-argument functions. Optional parameters always carry an explicit default.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Any-free patterns, `TypeAlias` / `NewType` / `Protocol`, dataclass vs Pydantic v2 | `references/typing-and-models.md` |\n| Relative imports, `__all__`, uv and `pyproject.toml` | `references/imports-and-packaging.md` |\n| Fail-fast validation, custom exceptions, logging severity, no `print` | `references/errors-and-logging.md` |\n| `Protocol`, constructor injection, factory, structured method inputs | `references/oop-and-patterns.md` |\n| pytest, pytest-mock, pyfakefs, shared `tests/fixtures/` | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Lint** after Python changes (`ruff`).\n- **Type-check** when Validate includes `mypy` (or the project's equivalent).\n- **Tests** when behavior or fixtures changed.\n- **Audit** when `pyproject.toml` / lockfile changed, and when Validate includes audit at milestones.\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -80,8 +89,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -99,20 +111,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -120,48 +131,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })

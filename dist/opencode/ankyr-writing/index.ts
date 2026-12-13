@@ -3,49 +3,58 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = []
 const SKILLS = [
   {
     "id": "ankyr-writing",
     "name": "ankyr-writing",
     "description": "Bottom-line-first writing for AI replies and authored text — EPIC structure over a MECE thought tree, ASD-STE100 plain English, and the richest visual the target platform renders (table, Mermaid, inline HTML, canvas). Use when writing, rewriting, or tightening a chat answer or summary, Slack message, commit message, PR or issue description, code review comment or thread reply, email, or documentation, or when the user asks to make text clearer, shorter, more executive, or to turn raw notes into a message.",
-    "content": "\n# Writing\n\nReaders of AI output review, decide, and act. Give them the bottom line in ten\nseconds, and make the rest fast to verify. Structure comes from a thought tree,\ndelivery from EPIC, sentences from ASD-STE100, and form from what the target\nplatform can render.\n\n## Foundation\n\nResolve standards project-first (`AGENT.md` chain, project rules, project skills,\nthen this plugin if installed). Formats owned elsewhere win over this skill:\n\n- Commit and PR title prefixes, PR body templates, and issue templates: owned\n  by the project or the active git and PR workflow.\n- Review posting mechanics (pending review, single submission, inline line\n  comments): owned by the active code-review workflow.\n- Authoring in-chat visuals: the host `visualize` and `canvas` skills when\n  available.\n\nThis skill owns the words inside those formats and the choice of form.\n\n## Process (fixed order)\n\n1. **Frame.** Name the medium, the audience, and the purpose: decide, align,\n   inform, instruct, or record. Unknown audience → a busy peer engineer.\n2. **Tree.** One top-level conclusion. Two to five supporting branches that are\n   MECE: no overlap, no missing major risk, cost, or counterargument. Keep the\n   tree silent unless the user asks to see it.\n3. **Form.** Pick text, table, diagram, or interactive artifact from the medium\n   profile below. Load `references/visuals.md` when the content has a sequence,\n   structure, comparison, quantity, or mechanism.\n4. **Draft.** EPIC order, adapted to the medium. Load `references/epic-mece.md`\n   for any message that asks the reader to act, or when the user supplies raw\n   notes.\n5. **Plain English.** Apply `references/ste100-80.md`. Strict for procedures and\n   instructions; core rules for everything else.\n6. **Check.** Run the self-check below. Fix, then check again.\n\n## Medium profiles\n\n| Medium | Renders | Bottom line lives in | Reference |\n|---|---|---|---|\n| AI chat reply | GFM, Mermaid, inline HTML, canvas, images | First sentence | `references/media/chat.md` |\n| Slack | mrkdwn only — no headings, tables, or Mermaid | First line | `references/media/slack.md` |\n| Commit message | Plain text, 72 columns | Subject line | `references/media/commit.md` |\n| PR / issue | GFM, Mermaid, `<details>`, images, task lists | First Summary sentence | `references/media/pr-issue.md` |\n| Review comment / reply | GFM, suggestion blocks | First sentence | `references/media/review-comment.md` |\n| Email | HTML or plain text — no Mermaid | Subject + first paragraph | `references/media/email.md` |\n| Documentation | Markdown; Mermaid and embeds depend on the site | Title + first paragraph | `references/media/docs.md` |\n\nLoad only the profile for the current medium. When a platform is not listed,\nassume plain Markdown without Mermaid and say so if a visual would have helped.\n\n## Self-check\n\n- [ ] The first one or two sentences carry the answer, decision, or ask.\n- [ ] When the reader must act, the purpose and the ask are explicit.\n- [ ] No two points say the same thing in different words.\n- [ ] No major risk, cost, dependency, or counterargument is missing.\n- [ ] One idea per sentence. Instructions ≤ 20 words, descriptions ≤ 25 words.\n- [ ] Active voice, one term per concept, no filler or stacked hedges.\n- [ ] The form fits the medium: nothing the platform cannot render; a visual\n      where sequence, structure, or comparison carries the meaning.\n- [ ] A specific next step or question ends the text when the reader must act;\n      nothing trails when they need not (commits, docs, reference answers).\n- [ ] Names, numbers, and quotes match the source. Nothing is invented.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Thought tree, MECE, EPIC, raw-notes transformation, good vs bad example | `references/epic-mece.md` |\n| ASD-STE100 rules for AI output, filler list | `references/ste100-80.md` |\n| Visual form by content shape, platform capability matrix, fallbacks | `references/visuals.md` |\n| AI chat reply | `references/media/chat.md` |\n| Slack message | `references/media/slack.md` |\n| Commit message | `references/media/commit.md` |\n| PR or issue description | `references/media/pr-issue.md` |\n| Review comment or thread reply | `references/media/review-comment.md` |\n| Email | `references/media/email.md` |\n| Documentation page | `references/media/docs.md` |\n\nLoad a reference only when the matching step needs it. Do not preload.\n\n## Out of scope\n\n- Commit or PR templates and prefixes, issue workflow, review posting — owned by\n  the active git and review workflows.\n- Persuasion tricks, fake urgency, or marketing copy.\n- Translation and localization.\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# Writing\n\nReaders of AI output review, decide, and act. Give them the bottom line in ten\nseconds, and make the rest fast to verify. Structure comes from a thought tree,\ndelivery from EPIC, sentences from ASD-STE100, and form from what the target\nplatform can render.\n\n## Foundation\n\nResolve standards project-first (`AGENT.md` chain, project rules, project skills,\nthen this plugin if installed). Formats owned elsewhere win over this skill:\n\n- Commit and PR title prefixes, PR body templates, and issue templates: owned\n  by the project or the active git and PR workflow.\n- Review posting mechanics (pending review, single submission, inline line\n  comments): owned by the active code-review workflow.\n- Authoring in-chat visuals: the host `visualize` and `canvas` skills when\n  available.\n\nThis skill owns the words inside those formats and the choice of form.\n\n## Process (fixed order)\n\n1. **Frame.** Name the medium, the audience, and the purpose: decide, align,\n   inform, instruct, or record. Unknown audience → a busy peer engineer.\n2. **Tree.** One top-level conclusion. Two to five supporting branches that are\n   MECE: no overlap, no missing major risk, cost, or counterargument. Keep the\n   tree silent unless the user asks to see it.\n3. **Form.** Pick text, table, diagram, or interactive artifact from the medium\n   profile below. Load `references/visuals.md` when the content has a sequence,\n   structure, comparison, quantity, or mechanism.\n4. **Draft.** EPIC order, adapted to the medium. Load `references/epic-mece.md`\n   for any message that asks the reader to act, or when the user supplies raw\n   notes.\n5. **Plain English.** Apply `references/ste100-80.md`. Strict for procedures and\n   instructions; core rules for everything else.\n6. **Check.** Run the self-check below. Fix, then check again.\n\n## Medium profiles\n\n| Medium | Renders | Bottom line lives in | Reference |\n|---|---|---|---|\n| AI chat reply | GFM, Mermaid, inline HTML, canvas, images | First sentence | `references/media/chat.md` |\n| Slack | mrkdwn only — no headings, tables, or Mermaid | First line | `references/media/slack.md` |\n| Commit message | Plain text, 72 columns | Subject line | `references/media/commit.md` |\n| PR / issue | GFM, Mermaid, `<details>`, images, task lists | First Summary sentence | `references/media/pr-issue.md` |\n| Review comment / reply | GFM, suggestion blocks | First sentence | `references/media/review-comment.md` |\n| Email | HTML or plain text — no Mermaid | Subject + first paragraph | `references/media/email.md` |\n| Documentation | Markdown; Mermaid and embeds depend on the site | Title + first paragraph | `references/media/docs.md` |\n\nLoad only the profile for the current medium. When a platform is not listed,\nassume plain Markdown without Mermaid and say so if a visual would have helped.\n\n## Self-check\n\n- [ ] The first one or two sentences carry the answer, decision, or ask.\n- [ ] When the reader must act, the purpose and the ask are explicit.\n- [ ] No two points say the same thing in different words.\n- [ ] No major risk, cost, dependency, or counterargument is missing.\n- [ ] One idea per sentence. Instructions ≤ 20 words, descriptions ≤ 25 words.\n- [ ] Active voice, one term per concept, no filler or stacked hedges.\n- [ ] The form fits the medium: nothing the platform cannot render; a visual\n      where sequence, structure, or comparison carries the meaning.\n- [ ] A specific next step or question ends the text when the reader must act;\n      nothing trails when they need not (commits, docs, reference answers).\n- [ ] Names, numbers, and quotes match the source. Nothing is invented.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Thought tree, MECE, EPIC, raw-notes transformation, good vs bad example | `references/epic-mece.md` |\n| ASD-STE100 rules for AI output, filler list | `references/ste100-80.md` |\n| Visual form by content shape, platform capability matrix, fallbacks | `references/visuals.md` |\n| AI chat reply | `references/media/chat.md` |\n| Slack message | `references/media/slack.md` |\n| Commit message | `references/media/commit.md` |\n| PR or issue description | `references/media/pr-issue.md` |\n| Review comment or thread reply | `references/media/review-comment.md` |\n| Email | `references/media/email.md` |\n| Documentation page | `references/media/docs.md` |\n\nLoad a reference only when the matching step needs it. Do not preload.\n\n## Out of scope\n\n- Commit or PR templates and prefixes, issue workflow, review posting — owned by\n  the active git and review workflows.\n- Persuasion tricks, fake urgency, or marketing copy.\n- Translation and localization.\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -80,8 +89,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -99,20 +111,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -120,48 +131,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })

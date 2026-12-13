@@ -134,12 +134,7 @@ def decide_subagent_start(
             # Never block the next full review — unchanged tree still needs
             # re-scan (false cleans / recurrence). Only block a repeated fixer
             # on the same fingerprint (nothing new to apply).
-            sub = ""
-            for key in ("subagent_type", "subagentType", "agent_type", "type"):
-                raw = event.get(key)
-                if isinstance(raw, str) and raw.strip():
-                    sub = raw.strip()
-                    break
+            sub = loop_subagent_type(event)
             latest = rounds[-1] if rounds else None
             latest_n_raw = latest.get("n") if isinstance(latest, dict) else None
             latest_n = as_int(latest_n_raw, 0) if latest_n_raw not in (None, "") else 0
@@ -215,13 +210,40 @@ def main() -> int:
     """Deny new subagents when loop caps or escalations block progress."""
     event = read_stdin_json()
     state = load_state()
-    decision = decide_subagent_start(state, event)
+    kind = event.get("hook_event_name")
+    if kind == "PreToolUse":
+        tool_input = as_object(event.get("tool_input"))
+        decision = decide_subagent_start(
+            state,
+            {
+                "subagent_type": tool_input.get("subagent_type")
+                or tool_input.get("agent_type"),
+                "subagent_model": tool_input.get("model"),
+            },
+        )
+        if decision.get("permission") == "deny":
+            emit(
+                {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": decision.get("user_message"),
+                    },
+                }
+            )
+        return 0
+    decision = (
+        {"permission": "allow"}
+        if kind == "SubagentStart"
+        else decide_subagent_start(state, event)
+    )
     if decision.get("permission") == "allow":
         pending = record_subagent_start(state, event)
         if pending is not None:
             state["_pending_subagent"] = pending
             save_state(state)
-    emit(decision)
+    if kind != "SubagentStart":
+        emit(decision)
     return 0
 
 

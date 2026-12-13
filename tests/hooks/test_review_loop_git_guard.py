@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 import review_loop_git_guard as guard
 from review_loop_git_guard import decide
 
@@ -62,3 +63,49 @@ def test_main_emits_deny_for_force_push(
     assert guard.main() == 0
     out = json.loads(capsys.readouterr().out.strip())
     assert out["permission"] == "deny"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("git status", None),
+        ("git push origin main", "deny"),
+        ("", "ask"),
+    ],
+)
+def test_native_pretooluse_returns_native_decision(
+    command: str,
+    expected: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        guard,
+        "read_stdin_json",
+        lambda: {"hook_event_name": "PreToolUse", "tool_input": {"command": command}},
+    )
+    monkeypatch.setattr(guard, "load_state", lambda: {"active": True})
+
+    assert guard.main() == 0
+    output = capsys.readouterr().out
+    if expected is None:
+        assert output == ""
+    else:
+        assert (
+            json.loads(output)["hookSpecificOutput"]["permissionDecision"] == expected
+        )
+
+
+def test_codex_rejects_an_ambiguous_shell_call(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        guard,
+        "read_stdin_json",
+        lambda: {"hook_event_name": "PreToolUse", "turn_id": "test", "tool_input": {}},
+    )
+    monkeypatch.setattr(guard, "load_state", lambda: {"active": True})
+
+    assert guard.main() == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["hookSpecificOutput"]["permissionDecision"] == "deny"

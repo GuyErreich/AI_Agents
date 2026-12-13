@@ -1,12 +1,36 @@
 {
   "description": "Ankyr ankyr-review hook policy",
   "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/run-python.sh review_loop_budget.py",
+            "onFailure": "block"
+          }
+        ],
+        "matcher": "Agent|Task"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/run-python.sh review_loop_git_guard.py",
+            "if": "Bash(git *)",
+            "onFailure": "block"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
     "SubagentStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/run-python.sh review_loop_budget.py"
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/run-python.sh review_loop_budget.py",
+            "onFailure": "block"
           }
         ],
         "matcher": "^(ankyr-review:pr-reviewer|ankyr-review:pr-fixer)$"
@@ -21,19 +45,6 @@
           }
         ],
         "matcher": "^(ankyr-review:pr-reviewer|ankyr-review:pr-fixer)$"
-      }
-    ],
-    "PreToolUse": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/run-python.sh review_loop_git_guard.py",
-            "if": "Bash(git *)",
-            "onFailure": "block"
-          }
-        ],
-        "matcher": "Bash"
       }
     ],
     "PostToolUse": [

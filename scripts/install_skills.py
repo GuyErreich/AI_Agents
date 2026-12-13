@@ -3,13 +3,12 @@
 #
 # SPDX-License-Identifier: MIT
 
-"""Install Ankyr skills into a harness-native skills directory.
+"""Install Ankyr skills into native discovery directories.
 
 This is the skills-only distribution path. It copies whole skill directories
-(``SKILL.md`` plus ``references/``, ``assets/`` and ``scripts/``) into one
-native root, records a manifest with per-file hashes, and refuses to overwrite
-a skill it does not own. That keeps one effective source per skill ID, which
-matters most on OpenCode, where a later root silently wins over an earlier one.
+(``SKILL.md`` plus ``references/``, ``assets/`` and ``scripts/``) into the
+selected roots, records ownership, and checks standard folders for existing
+copies visible to the selected agents.
 
 Examples::
 
@@ -19,12 +18,13 @@ Examples::
     # Claude Code, user scope
     uv run python scripts/install_skills.py --plugin ankyr --target claude
 
-    # One project, OpenCode project scope
-    uv run python scripts/install_skills.py --all --target opencode --scope project
+    # One selection for several agents in a project
+    uv run python scripts/install_skills.py --skill ankyr-react \
+        --target codex --target cursor --target claude --scope project
 
     # Check, update, remove, restore
-    uv run python scripts/install_skills.py --all --check
-    uv run python scripts/install_skills.py --all
+    uv run python scripts/install_skills.py --check
+    uv run python scripts/install_skills.py --update
     uv run python scripts/install_skills.py --remove
     uv run python scripts/install_skills.py --restore
 """
@@ -34,19 +34,32 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
+import stat
 import sys
+import tempfile
 import tomllib
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from harness.model import JsonObject, Marketplace, ModelError, load_marketplace
+from harness.render import opencode_missing_skill_hooks
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_NAME = ".ankyr-install.json"
 BACKUP_DIR = ".ankyr-backup"
+LOCK_DIR = ".ankyr-install.lock"
 TARGETS = ("claude", "agents", "cursor", "opencode")
+DISCOVERY = {
+    "claude": frozenset(("Claude Code", "OpenCode")),
+    "agents": frozenset(("Codex", "Cursor", "OpenCode")),
+    "cursor": frozenset(("Cursor",)),
+    "opencode": frozenset(("OpenCode",)),
+}
 
 
 @dataclass(frozen=True)
@@ -77,10 +90,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _files(root: Path) -> dict[str, str]:
-    """Return ``{relative posix path: sha256}`` for a directory tree."""
+def _files(root: Path) -> dict[str, tuple[str, int]]:
+    """Compare file contents and executable bits for a skill tree."""
     return {
-        path.relative_to(root).as_posix(): _sha256(path)
+        path.relative_to(root).as_posix(): (
+            _sha256(path),
+            path.stat().st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH),
+        )
         for path in sorted(root.rglob("*"))
         if path.is_file() and not path.is_symlink()
     }
@@ -126,6 +142,14 @@ def _read_manifest(path: Path) -> InstallState | None:
         raise ModelError(f"{path}: skills must be an object")
     recorded: dict[str, str] = {}
     for skill_id, entry in skills.items():
+        if (
+            not isinstance(skill_id, str)
+            or not skill_id
+            or skill_id.startswith(".")
+            or "/" in skill_id
+            or chr(92) in skill_id
+        ):
+            raise ModelError(f"{path}: invalid skill ID {skill_id!r}")
         if not isinstance(entry, dict) or not isinstance(entry.get("source"), str):
             raise ModelError(f"{path}: skills.{skill_id} needs a source")
         recorded[str(skill_id)] = str(entry["source"])
@@ -200,23 +224,85 @@ def target_root(target: str, scope: str, project: Path | None = None) -> Path:
         }[target]
         return (base / relative).resolve()
     home = Path.home()
+    xdg_config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     return {
         "claude": home / ".claude" / "skills",
         "agents": home / ".agents" / "skills",
         "cursor": home / ".cursor" / "skills",
-        "opencode": home / ".config" / "opencode" / "skills",
+        "opencode": xdg_config / "opencode" / "skills",
     }[target]
+
+
+@dataclass(frozen=True)
+class Destination:
+    target: str
+    path: Path
+
+
+def _destinations(
+    targets: list[str], scope: str, project: Path | None, explicit: Path | None
+) -> list[Destination]:
+    names = dict.fromkeys("agents" if name == "codex" else name for name in targets)
+    if explicit is not None:
+        if len(names) != 1:
+            raise ModelError("--dest requires a single target")
+        return [Destination(next(iter(names)), explicit.resolve())]
+    destinations: dict[Path, Destination] = {}
+    for name, readers in DISCOVERY.items():
+        if name not in names:
+            continue
+        if any(readers < DISCOVERY[other] for other in names):
+            continue
+        path = target_root(name, scope, project).resolve()
+        destinations.setdefault(path, Destination(name, path))
+    return list(destinations.values())
 
 
 def _conflicts(
     dest: Path, skills: list[Skill], state: InstallState | None
 ) -> list[Path]:
-    owned = set(state.skills) if state else set()
+    owned: set[str] = set(state.skills) if state else set()
     return [
         dest / skill.skill_id
         for skill in skills
-        if (dest / skill.skill_id).exists() and skill.skill_id not in owned
+        if _present(dest / skill.skill_id) and skill.skill_id not in owned
     ]
+
+
+def _other_discovery_sources(
+    selections: list[tuple[Destination, list[Skill]]],
+    targets: list[str],
+    *,
+    scope: str,
+    project: Path | None,
+) -> list[Path]:
+    selected_readers: set[str] = set()
+    for target in targets:
+        selected_readers.update(DISCOVERY["agents" if target == "codex" else target])
+
+    by_reader: dict[str, set[str]] = {reader: set() for reader in selected_readers}
+    planned_roots = {destination.path for destination, _ in selections}
+    for destination, skills in selections:
+        for reader in DISCOVERY[destination.target] & selected_readers:
+            by_reader[reader].update(skill.skill_id for skill in skills)
+
+    scopes = ("user", "project") if scope == "project" or project else ("user",)
+    found: set[Path] = set()
+    for target, readers in DISCOVERY.items():
+        skill_ids = {
+            skill_id
+            for reader in readers & selected_readers
+            for skill_id in by_reader[reader]
+        }
+        for search_scope in scopes:
+            root = target_root(target, search_scope, project).resolve()
+            if root in planned_roots:
+                continue
+            for skill_id in skill_ids:
+                path = root / skill_id / "SKILL.md"
+                if path.is_file():
+                    found.add(path)
+    return sorted(found)
 
 
 def _backup(dest: Path, state: InstallState, version: str) -> Path | None:
@@ -224,7 +310,7 @@ def _backup(dest: Path, state: InstallState, version: str) -> Path | None:
     existing = [path for path in owned if path.is_dir()]
     if not existing:
         return None
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     root = dest / BACKUP_DIR / f"{version}-{stamp}"
     root.mkdir(parents=True, exist_ok=False)
     for path in existing:
@@ -233,11 +319,70 @@ def _backup(dest: Path, state: InstallState, version: str) -> Path | None:
     return root
 
 
-def _copy_skill(skill: Skill, dest: Path) -> None:
-    target = dest / skill.skill_id
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(skill.source, target)
+def _present(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
+
+
+class InstallRecoveryError(ModelError):
+    """An interrupted activation needs files from the staging directory."""
+
+
+@contextmanager
+def _staging(dest: Path) -> Generator[Path, None, None]:
+    stage = Path(tempfile.mkdtemp(prefix=".ankyr-stage-", dir=dest))
+    try:
+        yield stage
+    except InstallRecoveryError:
+        raise
+    except BaseException:
+        shutil.rmtree(stage)
+        raise
+    else:
+        shutil.rmtree(stage)
+
+
+@contextmanager
+def _install_lock(dest: Path) -> Generator[None, None, None]:
+    lock = dest / LOCK_DIR
+    try:
+        lock.mkdir()
+    except FileExistsError as exc:
+        raise ModelError(f"{dest}: another installation owns {lock.name}") from exc
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
+def _activate(
+    dest: Path, staged: Path, affected: set[str], new_skills: list[str]
+) -> None:
+    """Activate staged skills and retain the previous install on a write failure."""
+    previous = staged / ".previous"
+    previous.mkdir()
+    moved: list[str] = []
+    installed: list[str] = []
+    try:
+        for name in sorted(affected):
+            path = dest / name
+            if _present(path):
+                path.rename(previous / name)
+                moved.append(name)
+        for name in new_skills:
+            (staged / name).rename(dest / name)
+            installed.append(name)
+        (staged / MANIFEST_NAME).replace(dest / MANIFEST_NAME)
+    except BaseException:
+        try:
+            for name in reversed(installed):
+                (dest / name).rename(staged / name)
+            for name in reversed(moved):
+                (previous / name).rename(dest / name)
+        except OSError as exc:
+            raise InstallRecoveryError(
+                f"{dest}: rollback was interrupted. Previous files are in {previous}"
+            ) from exc
+        raise
 
 
 def install(
@@ -277,16 +422,6 @@ def install(
             [],
         )
     dest.mkdir(parents=True, exist_ok=True)
-    backup = _backup(dest, state, version) if state else None
-    for skill in skills:
-        _copy_skill(skill, dest)
-    dropped = (
-        sorted(set(state.skills) - {skill.skill_id for skill in skills})
-        if state
-        else []
-    )
-    for skill_id in dropped:
-        shutil.rmtree(dest / skill_id, ignore_errors=True)
     new_state = InstallState(
         version=version,
         target=target,
@@ -297,7 +432,33 @@ def install(
             for skill in skills
         },
     )
-    _write_manifest(dest / MANIFEST_NAME, new_state)
+    owned: set[str] = set(state.skills) if state else set()
+    dropped = sorted(owned - new_state.skills.keys())
+    with _staging(dest) as staged:
+        changed: list[str] = []
+        for skill in skills:
+            installed = dest / skill.skill_id
+            if (
+                skill.skill_id in owned
+                and installed.is_dir()
+                and not installed.is_symlink()
+                and _files(skill.source) == _files(installed)
+            ):
+                continue
+            shutil.copytree(skill.source, staged / skill.skill_id)
+            changed.append(skill.skill_id)
+        _write_manifest(staged / MANIFEST_NAME, new_state)
+        with _install_lock(dest):
+            if state != _read_manifest(dest / MANIFEST_NAME):
+                raise ModelError(
+                    f"{dest}: installation changed during preparation. Retry."
+                )
+            backup = (
+                _backup(dest, state, version)
+                if state and (changed or dropped or state != new_state)
+                else None
+            )
+            _activate(dest, staged, set(changed).union(dropped), changed)
     return new_state, backup, dropped
 
 
@@ -331,41 +492,60 @@ def check(dest: Path, skills: list[Skill]) -> list[str]:
 
 def remove(dest: Path) -> list[str]:
     """Delete installer-owned skills and the manifest."""
-    state = _read_manifest(dest / MANIFEST_NAME)
-    if state is None:
+    if not dest.is_dir():
         return [f"{dest}: no {MANIFEST_NAME}"]
-    removed: list[str] = []
-    for skill_id in sorted(state.skills):
-        path = dest / skill_id
-        if path.is_dir():
-            shutil.rmtree(path)
-            removed.append(str(path))
-    (dest / MANIFEST_NAME).unlink(missing_ok=True)
-    return removed
+    with _install_lock(dest):
+        state = _read_manifest(dest / MANIFEST_NAME)
+        if state is None:
+            return [f"{dest}: no {MANIFEST_NAME}"]
+        removed: list[str] = []
+        for skill_id in sorted(state.skills):
+            path = dest / skill_id
+            if path.is_dir():
+                shutil.rmtree(path)
+                removed.append(str(path))
+        (dest / MANIFEST_NAME).unlink(missing_ok=True)
+        return removed
 
 
 def restore(dest: Path) -> tuple[str, list[str]]:
     """Restore the most recent backup into ``dest``."""
     backups = (
-        sorted((dest / BACKUP_DIR).glob("*/")) if (dest / BACKUP_DIR).is_dir() else []
+        sorted(
+            (dest / BACKUP_DIR).glob("*/"),
+            key=lambda path: path.name.rsplit("-", 1)[-1],
+        )
+        if (dest / BACKUP_DIR).is_dir()
+        else []
     )
     if not backups:
         raise ModelError(f"{dest}: no backup to restore")
-    latest = backups[-1]
+    candidates = [path for path in backups if (path / MANIFEST_NAME).is_file()]
+    if not candidates:
+        raise ModelError(f"{dest}: no complete backup to restore")
+    latest = candidates[-1]
     backup_state = _read_manifest(latest / MANIFEST_NAME)
     current_state = _read_manifest(dest / MANIFEST_NAME)
-    if backup_state is not None and current_state is not None:
-        for skill_id in sorted(set(current_state.skills) - set(backup_state.skills)):
-            shutil.rmtree(dest / skill_id, ignore_errors=True)
-    restored: list[str] = []
-    for skill_dir in sorted(path for path in latest.iterdir() if path.is_dir()):
-        target = dest / skill_dir.name
-        if target.exists():
-            shutil.rmtree(target)
-        shutil.copytree(skill_dir, target)
-        restored.append(str(target))
-    shutil.copy2(latest / MANIFEST_NAME, dest / MANIFEST_NAME)
-    return latest.name, restored
+    if backup_state is None:
+        raise ModelError(f"{latest}: missing backup manifest")
+    owned: set[str] = set(current_state.skills) if current_state else set()
+    names = [name for name in backup_state.skills if (latest / name).is_dir()]
+    conflicts = [name for name in names if name not in owned and _present(dest / name)]
+    if conflicts:
+        raise ModelError(
+            f"{dest}: restore would overwrite unowned skills: {', '.join(conflicts)}"
+        )
+    with _staging(dest) as staged:
+        for name in names:
+            shutil.copytree(latest / name, staged / name)
+        _write_manifest(staged / MANIFEST_NAME, backup_state)
+        with _install_lock(dest):
+            if current_state != _read_manifest(dest / MANIFEST_NAME):
+                raise ModelError(
+                    f"{dest}: installation changed during preparation. Retry."
+                )
+            _activate(dest, staged, owned | set(names), names)
+    return latest.name, [str(dest / name) for name in names]
 
 
 def project_version(root: Path) -> str:
@@ -387,75 +567,145 @@ def main(argv: list[str] | None = None) -> int:
     selection.add_argument(
         "--skill", action="append", default=None, help="skill ID; repeatable"
     )
-    parser.add_argument("--target", choices=TARGETS, default="agents")
+    parser.add_argument(
+        "--target",
+        action="append",
+        choices=(*TARGETS, "codex"),
+        help="agent or shared skills root; repeatable (default: agents)",
+    )
     parser.add_argument("--scope", choices=("user", "project"), default="user")
     parser.add_argument("--project", type=Path, default=None)
     parser.add_argument("--dest", type=Path, default=None, help="explicit skills root")
-    parser.add_argument("--check", action="store_true", help="report drift and exit 1")
-    parser.add_argument("--remove", action="store_true", help="remove owned skills")
-    parser.add_argument("--restore", action="store_true", help="restore last backup")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--check", action="store_true", help="report drift and exit 1")
+    actions.add_argument(
+        "--update", action="store_true", help="refresh the recorded selection"
+    )
+    actions.add_argument("--remove", action="store_true", help="remove owned skills")
+    actions.add_argument("--restore", action="store_true", help="restore last backup")
     parser.add_argument("--force", action="store_true", help="replace unowned skills")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     try:
+        targets = args.target or ["agents"]
+        destinations = _destinations(targets, args.scope, args.project, args.dest)
+        for destination in destinations:
+            readers = ", ".join(sorted(DISCOVERY[destination.target]))
+            print(f"{destination.path} ({readers})")
+
+        if args.remove or args.restore:
+            for destination in destinations:
+                if args.dry_run:
+                    operation = "remove" if args.remove else "restore"
+                    print(
+                        f"would {operation} the managed install in {destination.path}"
+                    )
+                elif args.restore:
+                    name, restored = restore(destination.path)
+                    print(
+                        f"restored {len(restored)} skill(s) from {name} "
+                        f"into {destination.path}"
+                    )
+                else:
+                    removed = remove(destination.path)
+                    print(f"removed {len(removed)} skill(s) from {destination.path}")
+            return 0
+
+        if not (args.plugin or args.skill or args.all or args.check or args.update):
+            parser.error("choose --all, --plugin, or --skill")
         marketplace = load_marketplace(REPO_ROOT)
         version = project_version(REPO_ROOT)
-        if (
-            args.plugin is None
-            and args.skill is None
-            and not args.all
-            and not (args.check or args.remove or args.restore)
-        ):
-            parser.error("choose --all, --plugin, or --skill")
         selected = tuple(args.plugin) if args.plugin else None
-        skill_ids = tuple(args.skill) if args.skill else None
-        skills = collect_skills(marketplace, selected, skill_ids)
-        plugins = tuple(
-            plugin.name
-            for plugin in marketplace.plugins
-            if any(skill.plugin == plugin.name for skill in skills)
-        )
-        dest = (
-            args.dest or target_root(args.target, args.scope, args.project)
-        ).resolve()
+        requested = tuple(args.skill) if args.skill else None
+        selections: list[tuple[Destination, list[Skill]]] = []
+        for destination in destinations:
+            skill_ids = requested
+            previous = _read_manifest(destination.path / MANIFEST_NAME)
+            if (args.update or args.check) and not (args.all or selected or skill_ids):
+                if previous is None:
+                    raise ModelError(f"{destination.path}: no {MANIFEST_NAME}")
+                skill_ids = tuple(previous.skills)
+            skills = collect_skills(marketplace, selected, skill_ids)
+            selections.append((destination, skills))
 
-        if args.restore:
-            name, restored = restore(dest)
-            print(f"restored {len(restored)} skill(s) from {name} into {dest}")
-            return 0
-        if args.remove:
-            removed = remove(dest)
-            print(f"removed {len(removed)} skill(s) from {dest}")
-            return 0
+        if args.dest is None:
+            overlaps = _other_discovery_sources(
+                selections, targets, scope=args.scope, project=args.project
+            )
+            if overlaps:
+                paths = "\n".join(f"  {path}" for path in overlaps)
+                raise ModelError(
+                    f"selected skills already visible from other roots:\n{paths}"
+                )
+
         if args.check:
-            problems = check(dest, skills)
+            problems = [
+                problem
+                for destination, skills in selections
+                for problem in check(destination.path, skills)
+            ]
             for problem in problems:
                 print(problem, file=sys.stderr)
             if problems:
                 print(f"{len(problems)} install difference(s)", file=sys.stderr)
                 return 1
-            print(f"install ok ({len(skills)} skills in {dest})")
+            print(f"install ok ({len(selections)} destination(s))")
             return 0
-        state, backup, dropped = install(
-            REPO_ROOT,
-            dest,
-            skills,
-            version=version,
-            target=args.target,
-            scope=args.scope,
-            plugins=plugins,
-            force=args.force,
-            dry_run=args.dry_run,
-        )
-        verb = "would install" if args.dry_run else "installed"
-        print(f"{verb} {len(state.skills)} skill(s) in {dest}")
-        if dropped:
-            print(f"removed deselected: {', '.join(dropped)}")
-        if backup is not None:
-            print(f"backup: {backup}")
+
+        for destination, skills in selections:
+            if "OpenCode" not in DISCOVERY[destination.target]:
+                continue
+            for skill in skills:
+                missing = opencode_missing_skill_hooks(skill.source / "SKILL.md")
+                if not missing:
+                    continue
+                reason = (
+                    f"{skill.skill_id} requires unavailable OpenCode hooks: "
+                    f"{', '.join(missing)}"
+                )
+                if "opencode" in targets:
+                    raise ModelError(reason)
+                print(f"{destination.path}: {reason}", file=sys.stderr)
+
+        if len(selections) > 1:
+            # Check every destination before applying any change. Each destination
+            # is still its own transaction, so rerunning can recover a partial run.
+            for destination, skills in selections:
+                install(
+                    REPO_ROOT,
+                    destination.path,
+                    skills,
+                    version=version,
+                    target=destination.target,
+                    scope=args.scope,
+                    plugins=tuple(sorted({skill.plugin for skill in skills})),
+                    force=args.force,
+                    dry_run=True,
+                )
+
+        for destination, skills in selections:
+            state, backup, dropped = install(
+                REPO_ROOT,
+                destination.path,
+                skills,
+                version=version,
+                target=destination.target,
+                scope=args.scope,
+                plugins=tuple(sorted({skill.plugin for skill in skills})),
+                force=args.force,
+                dry_run=args.dry_run,
+            )
+            verb = "would install" if args.dry_run else "installed"
+            print(f"{verb} {len(state.skills)} skill(s) in {destination.path}")
+            if args.dry_run:
+                print(f"  {', '.join(state.skills)}")
+            if dropped:
+                print(f"removed deselected: {', '.join(dropped)}")
+            if backup is not None:
+                print(f"backup: {backup}")
         return 0
-    except ModelError as exc:
+    except (ModelError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
