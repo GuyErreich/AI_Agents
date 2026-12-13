@@ -4,7 +4,7 @@ Portable agent plugins: skills, rules, subagents, and review-loop hooks. Project
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
 
-> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, only the Cursor install below is supported. The generator foundation is in `scripts/build_harness.py`; `dist/claude/rules/` holds generated Claude rule copies that no installer consumes yet. Install sections for the other agents will appear here as each one lands.
+> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, the Cursor install below and the skills-only installer are supported. The generator foundation is in `scripts/build_harness.py`; `dist/claude/rules/` holds generated Claude rule copies that no installer consumes yet. Full-plugin install sections for the other agents will appear here as each one lands.
 
 Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page shows one card per plugin with search and a kind filter, and opens details in a panel. The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. The catalog ships in three channels on the one Pages site: production at the root (from `main`), plus [staging](https://guyerreich.github.io/AI_Agents/staging/) and [dev](https://guyerreich.github.io/AI_Agents/dev/) in subfolders. Staging and production refresh when their release workflows succeed (`.github/workflows/pages.yml`); dev refreshes on every push to `dev`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
@@ -21,6 +21,41 @@ Plugins:
 - [`plugins/ankyr-writing`](plugins/ankyr-writing) — bottom-line-first writing (EPIC, MECE, ASD-STE100, medium-aware visuals)
 - [`plugins/ankyr-cpp`](plugins/ankyr-cpp) — C++20
 - [`plugins/ankyr-unreal`](plugins/ankyr-unreal) — Unreal Engine 5
+
+## Install skills in any agent
+
+The skills-only installer copies whole skill directories (`SKILL.md` plus `references/`, `assets/`, and `scripts/`) into a harness-native folder and records what it owns. It works with Claude Code, Codex, Cursor, and OpenCode, and it refuses to overwrite a skill it did not install, so each skill ID keeps one effective source.
+
+| Agent | User scope | Project scope |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| Codex | `~/.agents/skills/` | `.agents/skills/` |
+| Cursor | `~/.cursor/skills/` | `.cursor/skills/` |
+| OpenCode | `~/.config/opencode/skills/` | `.opencode/skills/` |
+
+```bash
+# Everything, into the shared root Codex, Cursor, and OpenCode can read
+uv run python scripts/install_skills.py --all --target agents
+
+# One skill for Claude Code, user scope
+uv run python scripts/install_skills.py --skill ankyr-react --target claude
+
+# Preview, verify, update, remove, restore
+uv run python scripts/install_skills.py --plugin ankyr-git --dry-run
+uv run python scripts/install_skills.py --all --check
+uv run python scripts/install_skills.py --remove
+uv run python scripts/install_skills.py --restore
+```
+
+The installer writes `.ankyr-install.json` in the destination with the release version, selected plugins, and each skill's source. `--check` compares installed files to the source, `--remove` deletes only installer-owned skills, and `--restore` returns the most recent backup made before an update.
+
+### Copyable setup prompt
+
+```text
+Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
+Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
+Preview the destinations and shared folders, then install my selection and verify each selected agent has a single entry for each skill.
+```
 
 ## Install in Cursor
 
