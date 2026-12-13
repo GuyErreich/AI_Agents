@@ -1,8 +1,10 @@
 # Ankyr
 
-Portable [Cursor](https://cursor.com) plugins: skills, rules, subagents, and review-loop hooks. Project-specific overlay (Supabase, deploy secrets, `AGENT.md`) stays in each application repo.
+Portable agent plugins: skills, rules, subagents, and review-loop hooks. Project-specific overlay (Supabase, deploy secrets, `AGENT.md`) stays in each application repo.
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
+
+> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, only the Cursor install below is supported. The generator foundation is in `scripts/build_harness.py`; `dist/claude/rules/` holds generated Claude rule copies that no installer consumes yet. Install sections for the other agents will appear here as each one lands.
 
 Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page shows one card per plugin with search and a kind filter, and opens details in a panel. The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. The catalog ships in three channels on the one Pages site: production at the root (from `main`), plus [staging](https://guyerreich.github.io/AI_Agents/staging/) and [dev](https://guyerreich.github.io/AI_Agents/dev/) in subfolders. Staging and production refresh when their release workflows succeed (`.github/workflows/pages.yml`); dev refreshes on every push to `dev`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
@@ -68,7 +70,11 @@ Versioning and promotion use [Action-Semver-Control](https://github.com/GuyErrei
 ## Layout
 
 ```
-.cursor-plugin/marketplace.json   # GitHub / team import
+marketplace.yaml                  # canonical marketplace metadata (generator input)
+.cursor-plugin/marketplace.json   # GitHub / team import (generated)
+scripts/harness/                  # neutral metadata model + provider renderers
+scripts/build_harness.py          # generates Cursor manifests/hooks + dist/claude/rules
+dist/claude/rules/                # generated Claude rule copies (not yet installed)
 plugins/ankyr/                    # core + floor rules (no hooks/agents)
 plugins/ankyr-review/             # review skills, agents, hooks
 plugins/ankyr-git/                # CI milestone skills + pr-splitter agent
