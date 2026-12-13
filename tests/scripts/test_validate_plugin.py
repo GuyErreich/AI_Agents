@@ -414,3 +414,53 @@ def test_generated_drift_is_reported(
     validate_plugin.check_generated_drift(errors)
     assert any("generated file is stale" in err for err in errors)
     assert any(str(stale) in err for err in errors)
+
+
+def test_claude_manifest_reports_missing_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = tmp_path / "plugins" / "demo"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "version": "1.0.0",
+                "agents": ["./claude-agents/missing.md"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_claude_manifest(plugin, errors)
+
+    assert any("agent path not found" in err for err in errors)
+
+
+def test_claude_marketplace_requires_existing_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "owner": {"name": "Tester"},
+                "plugins": [
+                    {"name": "here", "source": "./plugins/here"},
+                    {"name": "gone", "source": "./plugins/gone"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "plugins" / "here").mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+
+    errors: list[str] = []
+    validate_plugin.check_claude_marketplace(errors)
+
+    assert len(errors) == 1
+    assert "source not found: ./plugins/gone" in errors[0]

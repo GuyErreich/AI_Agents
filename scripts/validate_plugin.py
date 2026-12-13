@@ -328,6 +328,10 @@ def check_cross_plugin_skill_refs(
         for path in sorted(plugin_dir.rglob("*")):
             if not path.is_file() or path.suffix.lower() not in {".md", ".mdc"}:
                 continue
+            if path.relative_to(plugin_dir).parts[:1] == ("claude-agents",):
+                # Generated Claude copies restate a canonical file; the
+                # canonical file is scanned and ratcheted on its own.
+                continue
             try:
                 rel = path.relative_to(repo_root).as_posix()
             except ValueError:
@@ -852,6 +856,72 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
     check_reference_links(plugin_root, errors)
     check_stray_artifacts(plugin_root, errors)
     check_context_budget(plugin_root, errors)
+    check_claude_manifest(plugin_root, errors)
+
+
+def check_claude_manifest(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated Claude manifest when it exists."""
+    path = plugin_root / ".claude-plugin" / "plugin.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != plugin_root.name:
+        errors.append(f"{_rel(path)}: name must match the directory")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    agents = data.get("agents")
+    if agents is not None:
+        if not isinstance(agents, list):
+            errors.append(f"{_rel(path)}: agents must be a list")
+            return
+        for entry in agents:
+            rel = str(entry)
+            target = (plugin_root / rel).resolve()
+            if not target.is_file():
+                errors.append(f"{_rel(path)}: agent path not found: {rel}")
+
+
+def check_claude_marketplace(errors: list[str]) -> None:
+    """Check the root Claude marketplace entries resolve to plugin dirs."""
+    path = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        errors.append(f"{_rel(path)}: plugins must be a non-empty list")
+        return
+    for index, entry in enumerate(plugins):
+        if not isinstance(entry, dict):
+            errors.append(f"{_rel(path)}: plugins[{index}] must be an object")
+            continue
+        source = str(entry.get("source") or "")
+        if not source.startswith("./") or ".." in source:
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source must be a relative path"
+            )
+            continue
+        if not (REPO_ROOT / source[2:]).is_dir():
+            errors.append(f"{_rel(path)}: plugins[{index}].source not found: {source}")
 
 
 def check_generated_drift(errors: list[str]) -> None:
@@ -877,6 +947,7 @@ def main() -> int:
     """Validate marketplace.json and every plugin it lists."""
     errors: list[str] = []
     check_generated_drift(errors)
+    check_claude_marketplace(errors)
     check_readme(errors)
     try:
         marketplace = _load_json(MARKETPLACE_PATH)

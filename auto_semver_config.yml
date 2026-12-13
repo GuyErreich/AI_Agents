@@ -41,6 +41,17 @@ version_files:
   - "plugins/ankyr-cpp/.cursor-plugin/plugin.json"
   - "plugins/ankyr-unreal/.cursor-plugin/plugin.json"
   - ".cursor-plugin/marketplace.json"
+  - "plugins/ankyr/.claude-plugin/plugin.json"
+  - "plugins/ankyr-review/.claude-plugin/plugin.json"
+  - "plugins/ankyr-git/.claude-plugin/plugin.json"
+  - "plugins/ankyr-authoring/.claude-plugin/plugin.json"
+  - "plugins/ankyr-python/.claude-plugin/plugin.json"
+  - "plugins/ankyr-node/.claude-plugin/plugin.json"
+  - "plugins/ankyr-web/.claude-plugin/plugin.json"
+  - "plugins/ankyr-designer/.claude-plugin/plugin.json"
+  - "plugins/ankyr-writing/.claude-plugin/plugin.json"
+  - "plugins/ankyr-cpp/.claude-plugin/plugin.json"
+  - "plugins/ankyr-unreal/.claude-plugin/plugin.json"
 
 commit_groups:
   summary_mode: header_only
