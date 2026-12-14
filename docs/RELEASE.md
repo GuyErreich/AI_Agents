@@ -71,7 +71,7 @@ Two rulesets mirror [PersonalWebsite](https://github.com/GuyErreich/PersonalWebs
 
 **Linear history (dev only)** — squash-only integration on `dev`; omitted on `staging`/`main` because promotions are merge commits.
 
-**Bypass actors:** repository admins may bypass via pull request only. The Auto Semver Bot GitHub App (`Integration` `2720857`, same as Action-Semver-Control) has **always** bypass so finalize auto-promote and manual `promote.yml` can update `staging` without opening a PR for the direct ref update.
+**Bypass actors:** repository admins may bypass via pull request only. The Auto Semver Bot GitHub App (`Integration` `2720857`, same as Action-Semver-Control) has **always** bypass so Action Semver Control can finalize dev versions and the promotion workflow can publish verified staging and production commits.
 
 `release/**` is intentionally **not** covered so Action-Semver-Control can force-push release branches.
 
@@ -113,21 +113,9 @@ uv run python scripts/bootstrap_github.py --dry-run
 
 ## Version sync
 
-`Action-Semver-Control` updates (via `version_files` in `auto_semver_config.yml`):
-
-- `pyproject.toml`
-- `plugins/ankyr/.cursor-plugin/plugin.json`
-- `plugins/ankyr-review/.cursor-plugin/plugin.json`
-- `plugins/ankyr-git/.cursor-plugin/plugin.json`
-- `plugins/ankyr-authoring/.cursor-plugin/plugin.json`
-- `plugins/ankyr-python/.cursor-plugin/plugin.json`
-- `plugins/ankyr-node/.cursor-plugin/plugin.json`
-- `plugins/ankyr-web/.cursor-plugin/plugin.json`
-- `plugins/ankyr-designer/.cursor-plugin/plugin.json`
-- `plugins/ankyr-writing/.cursor-plugin/plugin.json`
-- `plugins/ankyr-cpp/.cursor-plugin/plugin.json`
-- `plugins/ankyr-unreal/.cursor-plugin/plugin.json`
-- `.cursor-plugin/marketplace.json`
+`Action-Semver-Control` updates `pyproject.toml` through `version_files` in
+`auto_semver_config.yml`. Promotion sets the destination version in
+`pyproject.toml` before generating the provider manifests.
 
 `uv.lock` is **not** in `version_files`. `lock_sync.ecosystems: [uv]` patches the root package version inside the existing lock to PEP 440 (`1.3.1-dev` becomes `1.3.1.dev0`). The action installs a private `uv` for itself and does not use that binary to re-lock the caller repo. Run `uv lock` when dependencies change; a version-only bump does not need a full re-lock.
 
@@ -149,6 +137,7 @@ Requires uv, Python 3.12+, and Node.js on `PATH`. Pytest runs `catalog/catalog.j
 ```bash
 uv sync --group dev
 uv audit --frozen
+./ankyr build --prune
 uv run python scripts/release_gate.py
 uv run python scripts/validate_plugin.py
 uv run pytest
@@ -160,7 +149,7 @@ CI uploads Cobertura XML via `actions/upload-code-coverage`. Land coverage on `m
 
 ## Public marketplace checklist
 
-Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production stays **manual** (`staging→main` with `auto_promote: false` plus environment reviewer).
+Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production promotion starts through manual dispatch, and GitHub Release publication uses the production environment reviewer.
 
 ## Multi-harness download
 
@@ -178,16 +167,33 @@ the installation instructions that match that version.
   --ref <tag> --expect-version <tag> --out /tmp/ankyr-release
 ```
 
-### Generation during the transition
+### Prepare and publish
 
-PR CI checks the checked-in files and uploads the per-provider coverage
-report. The tag gate checks the same output and exercises a separate consumer
-installation from the extracted bundle. Manual promotion validates its
-source tag before requesting write credentials.
+The `dev` Git tree contains the canonical plugin sources. PR CI rejects tracked
+provider outputs before generating them from source and uploading a coverage
+report. The dev Pages build also generates before rendering. Git marketplaces on
+`staging` and `main` use the provider files committed by promotion.
 
-Action Semver Control currently owns destination versioning, commits, and
-tagging. Its promotion interface has no renderer hook between versioning and
-tagging, so source changes still travel with regenerated output. Switching
-to source-only changes requires a release-action integration that generates
-and validates the destination tree before creating the signed release commit
-and tag. Keep the staging and production tags attached to validated commits.
+Action Semver Control still versions and tags dev. Each new dev tag starts
+Semver Promotion for staging. Use workflow dispatch from `dev` to promote an
+RC tag to `main` or to prepare a dry run. The existing production environment
+review gates GitHub Release publication.
+
+1. The read-only job pins the source tag and destination tip, takes the source
+   snapshot, and updates its release metadata. It regenerates the provider
+   files, validates the destination version, and smoke-tests the archive.
+2. The publish job rebuilds the tree from that patch and stops unless the
+   resulting hash matches the validated one. It creates a GitHub-signed commit
+   with that tree, advances the destination branch, and tags the commit.
+3. The tag workflows build release assets from the tagged commit. The bundle
+   index points at that commit and its contents match the validated file tree.
+
+Because the release App is a ruleset bypass actor, it updates the protected
+branch directly instead of opening a pull request. The prepare job's gate and
+the tree-hash check are what authorize the update. Development commits still
+use Auto Semver Control's verified commits.
+
+If publishing stops after the branch advances and before tagging, rerun the
+failed publish job: it tags the existing branch tip when the tip's tree matches
+the artifact. If the branch moved to a different tree, prepare a fresh
+candidate.

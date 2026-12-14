@@ -31,9 +31,14 @@ jobs:
       - name: Sync dev dependencies
         run: uv sync --group dev
 
+      - name: Require source-only dev checkouts
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+        run: ./ankyr build --check-source
+
       - name: Check committed provider files
-        id: generated-drift
-        continue-on-error: true
+        if: >-
+          github.ref == 'refs/heads/staging' || github.base_ref == 'staging' ||
+          github.ref == 'refs/heads/main' || github.base_ref == 'main'
         run: ./ankyr build --check
 
       - name: Generate provider files and coverage
@@ -50,10 +55,10 @@ jobs:
         run: uv audit --frozen
 
       - name: Ruff lint
-        run: uv run ruff check plugins/ankyr-review/hooks scripts
+        run: uv run ruff check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Ruff format
-        run: uv run ruff format --check plugins/ankyr-review/hooks scripts
+        run: uv run ruff format --check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Type check (ty)
         run: >-
@@ -84,12 +89,6 @@ jobs:
 
       - name: Build plugin catalog
         run: uv run python scripts/build_catalog.py --out site
-
-      - name: Require committed provider files during migration
-        if: always() && steps.generated-drift.outcome == 'failure'
-        run: |
-          echo "::error::Regenerate and commit provider files until promotion can publish them."
-          exit 1
 
   actionlint:
     name: Workflow lint

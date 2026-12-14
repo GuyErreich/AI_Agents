@@ -8,9 +8,10 @@
 Usage:
     uv run python scripts/build_harness.py            # write
     uv run python scripts/build_harness.py --check    # fail on drift
+    uv run python scripts/build_harness.py --check-source  # reject tracked outputs
     uv run python scripts/build_harness.py --provider claude
 
-Cursor output is written in place so a regression shows up in the diff.
+Cursor output is written where the native marketplace loader expects it.
 Claude rules are written under ``dist/claude/rules``; the installer copies
 them to ``.claude/rules`` or ``~/.claude/rules``. Cursor hooks move to
 ``hooks/cursor.json`` so ``hooks/hooks.json`` can hold the Claude schema,
@@ -26,6 +27,7 @@ from __future__ import annotations
 import argparse
 import shutil
 import stat
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -233,6 +235,22 @@ def check_outputs(outputs: dict[Path, Output]) -> list[Path]:
     ]
 
 
+def tracked_outputs(provider: str = "all") -> list[str]:
+    """Return indexed files in the selected provider's generated locations."""
+    providers = PROVIDERS if provider == "all" else (provider,)
+    patterns = [
+        f":(top,glob){pattern}"
+        for target in providers
+        for pattern in OWNED_PATTERNS[target]
+    ]
+    result = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", *patterns], cwd=REPO_ROOT
+    )
+    return [
+        path.decode(errors="surrogateescape") for path in result.split(b"\0") if path
+    ]
+
+
 def _summary(plugins: list[Plugin]) -> str:
     rules = sum(len(plugin.rules) for plugin in plugins)
     hooks = sum(1 for plugin in plugins if plugin.has_hooks)
@@ -241,7 +259,11 @@ def _summary(plugins: list[Plugin]) -> str:
 
 def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail on drift")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="fail on drift")
+    mode.add_argument(
+        "--check-source", action="store_true", help="reject tracked provider outputs"
+    )
     parser.add_argument(
         "--provider",
         choices=("all", *PROVIDERS),
@@ -253,8 +275,19 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
     )
     parser.add_argument("--report", type=Path, help="write provider coverage JSON")
     args = parser.parse_args(argv)
-    if args.check and args.prune:
-        parser.error("--check and --prune cannot be used together")
+    if args.prune and (args.check or args.check_source):
+        parser.error("--prune cannot be used in check mode")
+    if args.check_source:
+        if args.report is not None:
+            parser.error("--report requires rendering the provider outputs")
+        try:
+            tracked = tracked_outputs(args.provider)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        for path in tracked:
+            print(f"tracked provider output: {path}", file=sys.stderr)
+        return int(bool(tracked))
 
     try:
         marketplace = load_marketplace(REPO_ROOT)

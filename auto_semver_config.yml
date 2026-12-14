@@ -8,7 +8,8 @@ suffixes:
 promotions:
   - from_branch: dev
     to_branch: staging
-    auto_promote: true
+    # The promotion workflow prepares and verifies the destination tree.
+    auto_promote: false
   - from_branch: staging
     to_branch: main
     auto_promote: false
@@ -27,53 +28,9 @@ release:
 bump:
   mode: classic
 
+# Provider manifests get their version from release generation.
 version_files:
   - "pyproject.toml"
-  - "plugins/ankyr/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-review/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-git/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-authoring/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-python/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-node/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-web/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-designer/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-writing/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-cpp/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-unreal/.cursor-plugin/plugin.json"
-  - ".cursor-plugin/marketplace.json"
-  - "plugins/ankyr/.claude-plugin/plugin.json"
-  - "plugins/ankyr-review/.claude-plugin/plugin.json"
-  - "plugins/ankyr-git/.claude-plugin/plugin.json"
-  - "plugins/ankyr-authoring/.claude-plugin/plugin.json"
-  - "plugins/ankyr-python/.claude-plugin/plugin.json"
-  - "plugins/ankyr-node/.claude-plugin/plugin.json"
-  - "plugins/ankyr-web/.claude-plugin/plugin.json"
-  - "plugins/ankyr-designer/.claude-plugin/plugin.json"
-  - "plugins/ankyr-writing/.claude-plugin/plugin.json"
-  - "plugins/ankyr-cpp/.claude-plugin/plugin.json"
-  - "plugins/ankyr-unreal/.claude-plugin/plugin.json"
-  - "plugins/ankyr/plugin.json"
-  - "plugins/ankyr-review/plugin.json"
-  - "plugins/ankyr-git/plugin.json"
-  - "plugins/ankyr-authoring/plugin.json"
-  - "plugins/ankyr-python/plugin.json"
-  - "plugins/ankyr-node/plugin.json"
-  - "plugins/ankyr-web/plugin.json"
-  - "plugins/ankyr-designer/plugin.json"
-  - "plugins/ankyr-writing/plugin.json"
-  - "plugins/ankyr-cpp/plugin.json"
-  - "plugins/ankyr-unreal/plugin.json"
-  - "dist/opencode/ankyr/package.json"
-  - "dist/opencode/ankyr-review/package.json"
-  - "dist/opencode/ankyr-git/package.json"
-  - "dist/opencode/ankyr-authoring/package.json"
-  - "dist/opencode/ankyr-python/package.json"
-  - "dist/opencode/ankyr-node/package.json"
-  - "dist/opencode/ankyr-web/package.json"
-  - "dist/opencode/ankyr-designer/package.json"
-  - "dist/opencode/ankyr-writing/package.json"
-  - "dist/opencode/ankyr-cpp/package.json"
-  - "dist/opencode/ankyr-unreal/package.json"
 
 commit_groups:
   summary_mode: header_only
