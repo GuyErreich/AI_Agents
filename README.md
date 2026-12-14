@@ -24,6 +24,11 @@ Plugins:
 
 ## Install skills in any agent
 
+Run `./ankyr --help` from the checkout or an extracted release bundle. The
+launcher uses Bash and [uv](https://docs.astral.sh/uv/). You can also invoke it
+by absolute path from a consumer project. If you add its directory to your
+`PATH`, use `ankyr` from anywhere.
+
 The skills-only installer copies whole skill directories (`SKILL.md` plus `references/`, `assets/`, and `scripts/`) into native discovery folders and records what it owns. Use repeatable `--target` flags to share a folder where agents can read the same copy. The installer reports the folders and their readers and checks for unowned skills at the destinations before writing.
 
 | Agent | User scope | Project scope |
@@ -35,18 +40,18 @@ The skills-only installer copies whole skill directories (`SKILL.md` plus `refer
 
 ```bash
 # One skill for Claude Code, user scope
-uv run python scripts/install_skills.py --skill ankyr-react --target claude
+./ankyr install skill ankyr-react --target claude
 
 # One project selection for all four agents
-uv run python scripts/install_skills.py --skill ankyr-react --scope project \
+./ankyr install skill ankyr-react --scope project --project /path/to/project \
   --target claude --target codex --target cursor --target opencode --dry-run
 
 # Preview, verify, update, remove, restore
-uv run python scripts/install_skills.py --plugin ankyr-git --dry-run
-uv run python scripts/install_skills.py --check
-uv run python scripts/install_skills.py --update
-uv run python scripts/install_skills.py --remove
-uv run python scripts/install_skills.py --restore
+./ankyr install skill --plugin ankyr-git --dry-run
+./ankyr install skill --check
+./ankyr install skill --update
+./ankyr install skill --remove
+./ankyr install skill --restore
 ```
 
 The installer writes `.ankyr-install.json` in the destination with the release version, selected plugins, and each skill's source. `--check` compares the recorded selection to this checkout, `--update` refreshes those same skill IDs from this checkout, and `--restore` reinstates the most recent backup. `--remove` deletes installer-owned skills. Supply the same target and scope flags for each operation.
@@ -62,8 +67,8 @@ Claude rules are separate because Claude plugins cannot ship rules: `scripts/ins
 Run the doctor from the Ankyr checkout and point it at the consumer project. Select the installed skill IDs or plugins.
 
 ```bash
-uv run python scripts/harness_doctor.py --provider codex --skill ankyr-react --project /path/to/project
-uv run python scripts/harness_doctor.py --provider opencode --plugin ankyr-web --project /path/to/project
+./ankyr doctor --provider codex --skill ankyr-react --project /path/to/project
+./ankyr doctor --provider opencode --plugin ankyr-web --project /path/to/project
 ```
 
 The doctor compares runtime-discovered skills with this checkout and lists their source paths. It reports native skill discovery for Codex and OpenCode. Live T3 behavior has a separate verification step.
@@ -80,7 +85,7 @@ README, skills, provider packages, and companion files come from the same tag.
 ```text
 Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
 Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
-Download and extract ankyr-harness-<tag>.tar.gz for that release. If the asset is unavailable, use the tagged source archive and its README. For individual skills, preview and run the skills installer with the selected targets. For full plugins, follow each target's native installation steps and include required dependencies and companion files. Check the effective skill sources and report any duplicates or unavailable capabilities.
+Download and extract ankyr-harness-<tag>.tar.gz for that release. If the asset is unavailable, use the tagged source archive and its README. For individual skills, preview and run ./ankyr install skill with the selected targets. For full plugins, follow each target's native installation steps and include required dependencies and companion files. Check the effective skill sources and report any duplicates or unavailable capabilities.
 ```
 
 ## Install in Cursor
@@ -134,10 +139,10 @@ Then copy the rules for the plugins you installed. Claude reads `.claude/rules/`
 
 ```bash
 # User scope
-uv run python scripts/install_rules.py --plugin ankyr --plugin ankyr-review
+./ankyr install rules --plugin ankyr --plugin ankyr-review
 
 # One project
-uv run python scripts/install_rules.py --plugin ankyr --plugin ankyr-review --scope project
+./ankyr install rules --plugin ankyr --plugin ankyr-review --scope project --project /path/to/project
 ```
 
 Rule files are copies, never symlinks, because Claude reads `paths` frontmatter from the installed file. The installer refuses to overwrite a rule it does not own and records ownership in `.ankyr-rules.json`; `--check`, `--remove`, and `--restore` work like the skills installer.
@@ -247,7 +252,8 @@ Requires [uv](https://docs.astral.sh/uv/), Python 3.12+, and Node.js on `PATH`. 
 uv sync --group dev
 uv audit --frozen
 uv run python scripts/sync_version.py --check
-uv run python scripts/validate_plugin.py
+./ankyr build --check
+./ankyr validate
 uv run python scripts/build_catalog.py   # writes site/ (gitignored); open site/index.html
 uv run ruff check plugins/ankyr-review/hooks scripts
 uv run ruff format --check scripts

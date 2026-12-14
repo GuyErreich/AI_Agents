@@ -174,6 +174,6 @@ Reproduce the assets locally from a tag and consult the bundled README for
 the installation instructions that match that version.
 
 ```bash
-uv run --locked python scripts/build_release_bundle.py \
+./ankyr release bundle \
   --ref <tag> --expect-version <tag> --out /tmp/ankyr-release
 ```

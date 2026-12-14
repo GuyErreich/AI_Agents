@@ -63,7 +63,7 @@ def project_version(root: Path) -> str:
 
 def _cursor_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
     outputs: dict[Path, str] = {
-        Path(".cursor-plugin") / "marketplace.json": dump_json(
+        REPO_ROOT / ".cursor-plugin" / "marketplace.json": dump_json(
             cursor_marketplace(marketplace, version), ascii_safe=True
         )
     }
@@ -185,8 +185,8 @@ def _summary(plugins: list[Plugin]) -> str:
     return f"{len(plugins)} plugins, {rules} rules, {hooks} with hooks"
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail on drift")
     parser.add_argument(
         "--provider",

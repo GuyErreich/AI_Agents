@@ -293,8 +293,8 @@ def restore(dest: Path) -> tuple[str, list[str]]:
     return latest.name, restored
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--all", action="store_true", help="install every plugin")
     selection.add_argument(
