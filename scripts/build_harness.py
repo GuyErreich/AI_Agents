@@ -24,6 +24,8 @@ a self-contained package tree under ``dist/opencode/<plugin>/``.
 from __future__ import annotations
 
 import argparse
+import shutil
+import stat
 import sys
 import tomllib
 from pathlib import Path
@@ -46,10 +48,36 @@ from harness.render import (
     cursor_marketplace,
     dump_json,
     opencode_files,
+    scoped_rule_guides,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = ("cursor", "claude", "codex", "opencode")
+type Output = str | Path
+
+# Only these reserved paths are candidates for stale generated file removal.
+OWNED_PATTERNS: dict[str, tuple[str, ...]] = {
+    "cursor": (
+        ".cursor-plugin/marketplace.json",
+        "plugins/*/.cursor-plugin/plugin.json",
+        "plugins/*/hooks/cursor.json",
+    ),
+    "claude": (
+        ".claude-plugin/marketplace.json",
+        "plugins/*/.claude-plugin/plugin.json",
+        "plugins/*/hooks/hooks.json",
+        "plugins/*/claude-agents/*.md",
+        "dist/claude/**/*",
+    ),
+    "codex": (
+        ".agents/plugins/marketplace.json",
+        "plugins/*/plugin.json",
+        "plugins/*/.codex-plugin/hooks.json",
+        "plugins/*/skills/*/agents/openai.yaml",
+        "dist/codex/**/*",
+    ),
+    "opencode": ("dist/opencode/**/*",),
+}
 
 
 def project_version(root: Path) -> str:
@@ -116,15 +144,17 @@ def _codex_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
             outputs[plugin.root / rel] = text
         for rel, text in codex_agents(plugin).items():
             outputs[codex_root / rel] = text
+        for rel, text in scoped_rule_guides(plugin).items():
+            outputs[codex_root / plugin.name / rel] = text
         instructions = codex_instructions(plugin)
         if instructions is not None:
             outputs[codex_root / "instructions" / f"{plugin.name}.md"] = instructions
     return outputs
 
 
-def _opencode_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
+def _opencode_outputs(marketplace: Marketplace, version: str) -> dict[Path, Output]:
     opencode_root = REPO_ROOT / "dist" / "opencode"
-    outputs: dict[Path, str] = {}
+    outputs: dict[Path, Output] = {}
     for plugin in marketplace.plugins:
         package_root = opencode_root / plugin.name
         for rel, text in opencode_files(plugin, version).items():
@@ -134,9 +164,9 @@ def _opencode_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]
 
 def build_outputs(
     marketplace: Marketplace, version: str, provider: str
-) -> dict[Path, str]:
+) -> dict[Path, Output]:
     """Return every generated file for the selected provider."""
-    outputs: dict[Path, str] = {}
+    outputs: dict[Path, Output] = {}
     if provider in ("all", "cursor"):
         outputs.update(_cursor_outputs(marketplace, version))
     if provider in ("all", "claude"):
@@ -155,28 +185,52 @@ def _relative(path: Path) -> str:
         return path.as_posix()
 
 
-def write_outputs(outputs: dict[Path, str]) -> list[Path]:
-    """Write each file, creating parent directories. Return written paths."""
+def _matches(path: Path, output: Output) -> bool:
+    if path.is_symlink() or not path.is_file():
+        return False
+    if isinstance(output, Path):
+        return path.read_bytes() == output.read_bytes() and (
+            stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(output.stat().st_mode)
+        )
+    return path.read_bytes() == output.encode("utf-8")
+
+
+def write_outputs(outputs: dict[Path, Output]) -> list[Path]:
+    """Write changed outputs, preserving the modes of copied resources."""
     written: list[Path] = []
-    for path, text in sorted(outputs.items()):
-        if path.is_file() and path.read_text(encoding="utf-8") == text:
+    for path, output in sorted(outputs.items()):
+        if _matches(path, output):
             continue
+        if path.is_symlink() or path.resolve() != path.absolute():
+            raise ModelError(f"{path}: generated output crosses a symlink")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        if isinstance(output, Path):
+            shutil.copy2(output, path)
+        else:
+            path.write_text(output, encoding="utf-8")
         written.append(path)
     return written
 
 
-def check_outputs(outputs: dict[Path, str]) -> list[Path]:
-    """Return paths whose on-disk text differs from the rendered text."""
-    drifted: list[Path] = []
-    for path, text in sorted(outputs.items()):
-        if not path.is_file():
-            drifted.append(path)
-            continue
-        if path.read_text(encoding="utf-8") != text:
-            drifted.append(path)
-    return drifted
+def stale_outputs(outputs: dict[Path, Output], provider: str = "all") -> list[Path]:
+    """Find files in reserved generated locations absent from the render."""
+    providers = PROVIDERS if provider == "all" else (provider,)
+    actual: set[Path] = set()
+    for target in providers:
+        for pattern in OWNED_PATTERNS[target]:
+            for path in REPO_ROOT.glob(pattern):
+                if (
+                    path.is_file() or path.is_symlink()
+                ) and path.parent.resolve().is_relative_to(REPO_ROOT):
+                    actual.add(path)
+    return sorted(actual.difference(outputs))
+
+
+def check_outputs(outputs: dict[Path, Output]) -> list[Path]:
+    """Find missing files and differences in content or resource mode."""
+    return [
+        path for path, output in sorted(outputs.items()) if not _matches(path, output)
+    ]
 
 
 def _summary(plugins: list[Plugin]) -> str:
@@ -194,7 +248,13 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
         default="all",
         help="limit output to one harness",
     )
+    parser.add_argument(
+        "--prune", action="store_true", help="remove stale generated files"
+    )
+    parser.add_argument("--report", type=Path, help="write provider coverage JSON")
     args = parser.parse_args(argv)
+    if args.check and args.prune:
+        parser.error("--check and --prune cannot be used together")
 
     try:
         marketplace = load_marketplace(REPO_ROOT)
@@ -203,9 +263,20 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    outputs = build_outputs(marketplace, version, args.provider)
+    try:
+        outputs = build_outputs(marketplace, version, args.provider)
+        stale = stale_outputs(outputs, args.provider)
+        if args.report is not None:
+            from harness.coverage import report_coverage
+
+            targets = PROVIDERS if args.provider == "all" else (args.provider,)
+            report = report_coverage(REPO_ROOT, marketplace, version, targets, outputs)
+            args.report.write_text(dump_json(report), encoding="utf-8")
+    except (ModelError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     if args.check:
-        drifted = check_outputs(outputs)
+        drifted = check_outputs(outputs) + stale
         if drifted:
             for path in drifted:
                 print(f"drift: {_relative(path)}", file=sys.stderr)
@@ -217,8 +288,22 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
         print(f"no drift ({_summary(list(marketplace.plugins))})")
         return 0
 
-    written = write_outputs(outputs)
-    print(f"wrote {len(written)} files ({_summary(list(marketplace.plugins))})")
+    if stale and not args.prune:
+        for path in stale:
+            print(f"stale generated file: {_relative(path)}", file=sys.stderr)
+        print("Run with --prune to remove stale generated files.", file=sys.stderr)
+        return 1
+    try:
+        written = write_outputs(outputs)
+        for path in stale:
+            path.unlink()
+    except (ModelError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"wrote {len(written)} files, removed {len(stale)} "
+        f"({_summary(list(marketplace.plugins))})"
+    )
     return 0
 
 
