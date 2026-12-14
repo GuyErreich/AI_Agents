@@ -15,6 +15,10 @@ import yaml
 import build_harness
 from harness.model import ModelError, load_marketplace, load_plugin
 from harness.render import (
+    claude_agents,
+    claude_hooks,
+    claude_manifest,
+    claude_marketplace,
     claude_rules,
     cursor_hooks,
     cursor_manifest,
@@ -283,3 +287,190 @@ def test_rendered_marketplace_matches_committed_file() -> None:
 
     assert path.read_text(encoding="utf-8") == rendered
     assert json.loads(rendered)["metadata"]["version"] == version
+
+
+def test_cursor_manifest_points_at_cursor_hook_file(tmp_path: Path) -> None:
+    write_plugin(tmp_path, hooks={"version": 1, "hooks": {}})
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    manifest = cursor_manifest(plugin, "1.0.0")
+
+    assert manifest["hooks"] == "./hooks/cursor.json"
+
+
+def test_claude_manifest_lists_mapped_agents(tmp_path: Path) -> None:
+    plugin_dir = write_plugin(tmp_path, agents=True)
+    (plugin_dir / "agents" / "helper.md").write_text(
+        "---\nname: helper\ndescription: Helps\nmodel: inherit\n"
+        "background: true\ntools: Read\n---\n\nBody\n",
+        encoding="utf-8",
+    )
+    plugin = load_plugin(plugin_dir)
+
+    manifest = claude_manifest(plugin, "2.0.0")
+    agents = claude_agents(plugin)
+
+    assert manifest["agents"] == ["./claude-agents/helper.md"]
+    assert manifest["version"] == "2.0.0"
+    assert "hooks" not in manifest
+    text = agents["claude-agents/helper.md"]
+    assert "background" not in text
+    assert "model: inherit" in text
+    assert text.endswith("Body\n")
+
+
+def test_claude_marketplace_uses_relative_plugin_sources(tmp_path: Path) -> None:
+    for name in ("alpha", "beta"):
+        write_plugin(tmp_path, name=name)
+    write_marketplace(tmp_path, order=["beta", "alpha"])
+
+    rendered = claude_marketplace(load_marketplace(tmp_path))
+
+    assert [entry["source"] for entry in rendered["plugins"]] == [
+        "./plugins/beta",
+        "./plugins/alpha",
+    ]
+    assert rendered["owner"] == {"name": "Tester"}
+
+
+def test_claude_hooks_translate_events_and_resolve_plugin_root(
+    tmp_path: Path,
+) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "beforeShellExecution": [
+                    {
+                        "command": "bash ./hooks/guard.py",
+                        "failClosed": True,
+                        "claude": {
+                            "event": "PreToolUse",
+                            "matcher": "Bash",
+                            "if": "Bash(git *)",
+                        },
+                    }
+                ],
+                "subagentStop": [
+                    {"command": "bash ./hooks/round.py", "matcher": "pr-reviewer"}
+                ],
+                "stop": [{"command": "bash ./hooks/stop.py", "loop_limit": 2}],
+            },
+        },
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    rendered = claude_hooks(plugin)
+
+    assert rendered is not None
+    hooks = rendered["hooks"]
+    assert list(hooks) == ["PreToolUse", "SubagentStop", "Stop"]
+    guard = hooks["PreToolUse"][0]
+    assert guard["matcher"] == "Bash"
+    handler = guard["hooks"][0]
+    assert handler["if"] == "Bash(git *)"
+    assert handler["onFailure"] == "block"
+    assert handler["command"] == ('bash "${CLAUDE_PLUGIN_ROOT}"/hooks/guard.py')
+    assert hooks["SubagentStop"][0]["matcher"] == "^(demo:pr-reviewer)$"
+    assert "matcher" not in hooks["Stop"][0]
+    assert "loop_limit" not in hooks["Stop"][0]["hooks"][0]
+
+
+def test_claude_hooks_reject_unmapped_event(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={"version": 1, "hooks": {"madeUpEvent": [{"command": "x"}]}},
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    with pytest.raises(ModelError, match="no Claude mapping"):
+        claude_hooks(plugin)
+
+
+def test_claude_hint_rejects_unknown_key(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "stop": [{"command": "x", "claude": {"event": "Stop", "x": "y"}}]
+            },
+        },
+    )
+
+    with pytest.raises(ModelError, match="unknown keys"):
+        load_plugin(tmp_path / "plugins" / "demo")
+
+
+def test_claude_hint_rejects_non_string_value(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {"stop": [{"command": "x", "claude": {"event": 3}}]},
+        },
+    )
+
+    with pytest.raises(ModelError, match="claude.event must be a string"):
+        load_plugin(tmp_path / "plugins" / "demo")
+
+
+def test_cursor_outputs_skip_claude_only_options(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "beforeShellExecution": [
+                    {
+                        "command": "guard.sh",
+                        "failClosed": True,
+                        "claude": {"if": "Bash(git *)"},
+                    }
+                ]
+            },
+        },
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    rendered = cursor_hooks(plugin)
+
+    assert rendered is not None
+    assert rendered["hooks"]["beforeShellExecution"][0] == {
+        "command": "guard.sh",
+        "failClosed": True,
+    }
+
+
+def test_claude_outputs_own_hooks_json_and_agents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin_dir = write_plugin(
+        tmp_path,
+        agents=True,
+        hooks={"version": 1, "hooks": {"stop": [{"command": "x"}]}},
+    )
+    (plugin_dir / "agents" / "helper.md").write_text(
+        "---\nname: helper\ndescription: Helps\nbackground: true\n---\n\nBody\n",
+        encoding="utf-8",
+    )
+    (plugin_dir / "rules" / "core").mkdir(parents=True)
+    (plugin_dir / "rules" / "core" / "floor.mdc").write_text(
+        "---\ndescription: Floor\nalwaysApply: true\n---\n\n# Floor\n",
+        encoding="utf-8",
+    )
+    write_marketplace(tmp_path)
+    monkeypatch.setattr(build_harness, "REPO_ROOT", tmp_path)
+    market = load_marketplace(tmp_path)
+
+    outputs = build_harness.build_outputs(market, "1.0.0", "claude")
+
+    assert tmp_path / ".claude-plugin" / "marketplace.json" in outputs
+    assert plugin_dir / "hooks" / "hooks.json" in outputs
+    assert plugin_dir / ".claude-plugin" / "plugin.json" in outputs
+    assert plugin_dir / "claude-agents" / "helper.md" in outputs
+    assert (
+        tmp_path / "dist" / "claude" / "rules" / "demo" / "core" / "floor.md" in outputs
+    )
+    assert plugin_dir / "hooks" / "cursor.json" not in outputs

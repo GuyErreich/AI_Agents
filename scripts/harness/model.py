@@ -25,7 +25,8 @@ type JsonObject = dict[str, JsonValue]
 
 FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*\r?\n?", re.DOTALL)
 RULE_SUFFIX = ".mdc"
-HOOK_KEYS = ("command", "matcher", "failClosed", "loop_limit")
+HOOK_KEYS = ("command", "matcher", "failClosed", "loop_limit", "claude")
+CLAUDE_HINT_KEYS = ("event", "matcher", "if")
 PLUGIN_KEYS = (
     "name",
     "displayName",
@@ -99,6 +100,15 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class ClaudeHookHint:
+    """Claude-specific overrides for one neutral hook handler."""
+
+    event: str | None = None
+    matcher: str | None = None
+    if_: str | None = None
+
+
+@dataclass(frozen=True)
 class HookHandler:
     """One command hook and its neutral options."""
 
@@ -106,6 +116,7 @@ class HookHandler:
     matcher: str | None = None
     fail_closed: bool = False
     loop_limit: int | None = None
+    claude: ClaudeHookHint | None = None
 
 
 @dataclass(frozen=True)
@@ -217,6 +228,27 @@ def _optional_int(value: JsonValue, key: str, source: Path) -> int | None:
     return value
 
 
+def _claude_hint(value: JsonValue, source: Path) -> ClaudeHookHint | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ModelError(f"{source}: `claude` must be a mapping")
+    unknown = set(value) - set(CLAUDE_HINT_KEYS)
+    if unknown:
+        raise ModelError(f"{source}: claude hook has unknown keys {sorted(unknown)}")
+    event = value.get("event")
+    matcher = value.get("matcher")
+    condition = value.get("if")
+    for key, item in (("event", event), ("matcher", matcher), ("if", condition)):
+        if item is not None and not isinstance(item, str):
+            raise ModelError(f"{source}: claude.{key} must be a string")
+    return ClaudeHookHint(
+        event=event if isinstance(event, str) else None,
+        matcher=matcher if isinstance(matcher, str) else None,
+        if_=condition if isinstance(condition, str) else None,
+    )
+
+
 def _load_hooks(plugin_root: Path) -> HookPolicy | None:
     path = plugin_root / "hooks" / "hooks.yaml"
     if not path.is_file():
@@ -247,6 +279,7 @@ def _load_hooks(plugin_root: Path) -> HookPolicy | None:
                     matcher=_optional_str(raw.get("matcher"), "matcher", path),
                     fail_closed=bool(raw.get("failClosed", False)),
                     loop_limit=_optional_int(raw.get("loop_limit"), "loop_limit", path),
+                    claude=_claude_hint(raw.get("claude"), path),
                 )
             )
         events[event] = tuple(handlers)

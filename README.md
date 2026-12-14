@@ -1,10 +1,10 @@
 # Ankyr
 
-Portable agent plugins: skills, rules, subagents, and review-loop hooks. Project-specific overlay (Supabase, deploy secrets, `AGENT.md`) stays in each application repo.
+Portable agent plugins: the same skills, rules, subagents, and review-loop hooks for Cursor, Claude Code, and other harnesses. Project-specific overlay (Supabase, deploy secrets, `AGENT.md`) stays in each application repo.
 
 Ankyr (from Greek *ankyra*, anchor, and *Ananke*, necessity) is the default when a project is silent. The project's `AGENT.md` chain, rules, and skills always win.
 
-> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, the Cursor install below and the skills-only installer are supported. The generator foundation is in `scripts/build_harness.py`; `dist/claude/rules/` holds generated Claude rule copies that no installer consumes yet. Full-plugin install sections for the other agents will appear here as each one lands.
+> **Multi-harness status:** Ankyr is being ported from Cursor-only to one canonical plugin tree that generates Cursor, Claude Code, Codex, and OpenCode packages. Today, the Cursor and Claude Code installs below and the skills-only installer are supported. Codex and OpenCode sections will appear here as each one lands.
 
 Browse every plugin and what it supplies in the [plugin catalog](https://guyerreich.github.io/AI_Agents/). The page shows one card per plugin with search and a kind filter, and opens details in a panel. The page layout lives in `catalog/`; `scripts/build_catalog.py` fills only the per-plugin lists and writes `site/`. The catalog ships in three channels on the one Pages site: production at the root (from `main`), plus [staging](https://guyerreich.github.io/AI_Agents/staging/) and [dev](https://guyerreich.github.io/AI_Agents/dev/) in subfolders. Staging and production refresh when their release workflows succeed (`.github/workflows/pages.yml`); dev refreshes on every push to `dev`. One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
@@ -49,12 +49,14 @@ uv run python scripts/install_skills.py --restore
 
 The installer writes `.ankyr-install.json` in the destination with the release version, selected plugins, and each skill's source. `--check` compares installed files to the source, `--remove` deletes only installer-owned skills, and `--restore` returns the most recent backup made before an update.
 
+Claude rules are separate because Claude plugins cannot ship rules: `scripts/install_rules.py` copies the generated `dist/claude/rules/` files into `.claude/rules/` or `~/.claude/rules/` with the same check, remove, and restore behavior.
+
 ### Copyable setup prompt
 
 ```text
 Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
 Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
-Preview the destinations and shared folders, then install my selection and verify each selected agent has a single entry for each skill.
+Preview the destinations and shared folders, then install my selection, install the Claude rules for my selected plugins, and verify each selected agent has a single entry for each skill.
 ```
 
 ## Install in Cursor
@@ -92,6 +94,34 @@ Cursor reads [`.cursor-plugin/marketplace.json`](.cursor-plugin/marketplace.json
 
 Submit the repo at [cursor.com/marketplace/publish](https://cursor.com/marketplace/publish). Updates are manually reviewed by Cursor; production tags on `main` are the publish surface (there is no upload package).
 
+## Install in Claude Code
+
+Claude reads the co-located `.claude-plugin/plugin.json` and `hooks/hooks.json` files. Rules are not a plugin component in Claude, so install the generated copies separately.
+
+### Local (this machine)
+
+```bash
+/plugin marketplace add /absolute/path/to/AI_Agents
+/plugin install ankyr@ankyr
+/plugin install ankyr-review@ankyr
+```
+
+Then copy the rules for the plugins you installed. Claude reads `.claude/rules/` in a project and `~/.claude/rules/` for every project:
+
+```bash
+# User scope
+uv run python scripts/install_rules.py --plugin ankyr --plugin ankyr-review
+
+# One project
+uv run python scripts/install_rules.py --plugin ankyr --plugin ankyr-review --scope project
+```
+
+Rule files are copies, never symlinks, because Claude reads `paths` frontmatter from the installed file. The installer refuses to overwrite a rule it does not own and records ownership in `.ankyr-rules.json`; `--check`, `--remove`, and `--restore` work like the skills installer.
+
+### Team marketplace
+
+Add `https://github.com/GuyErreich/AI_Agents` as a Claude marketplace, then install the same plugin IDs at user or project scope. Claude keeps its own marketplace cache, so updates arrive through `/plugin update` or marketplace auto-update.
+
 ## Release channels
 
 | Channel | Branch | Tags | Purpose |
@@ -106,10 +136,11 @@ Versioning and promotion use [Action-Semver-Control](https://github.com/GuyErrei
 
 ```
 marketplace.yaml                  # canonical marketplace metadata (generator input)
-.cursor-plugin/marketplace.json   # GitHub / team import (generated)
+.cursor-plugin/marketplace.json   # Cursor GitHub / team import (generated)
+.claude-plugin/marketplace.json   # Claude Code marketplace (generated)
 scripts/harness/                  # neutral metadata model + provider renderers
-scripts/build_harness.py          # generates Cursor manifests/hooks + dist/claude/rules
-dist/claude/rules/                # generated Claude rule copies (not yet installed)
+scripts/build_harness.py          # generates Cursor + Claude manifests/hooks/agents/rules
+dist/claude/rules/                # generated Claude rule copies (globs → paths)
 plugins/ankyr/                    # core + floor rules (no hooks/agents)
 plugins/ankyr-review/             # review skills, agents, hooks
 plugins/ankyr-git/                # CI milestone skills + pr-splitter agent

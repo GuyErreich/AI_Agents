@@ -352,6 +352,11 @@ def restore(dest: Path) -> tuple[str, list[str]]:
     if not backups:
         raise ModelError(f"{dest}: no backup to restore")
     latest = backups[-1]
+    backup_state = _read_manifest(latest / MANIFEST_NAME)
+    current_state = _read_manifest(dest / MANIFEST_NAME)
+    if backup_state is not None and current_state is not None:
+        for skill_id in sorted(set(current_state.skills) - set(backup_state.skills)):
+            shutil.rmtree(dest / skill_id, ignore_errors=True)
     restored: list[str] = []
     for skill_dir in sorted(path for path in latest.iterdir() if path.is_dir()):
         target = dest / skill_dir.name
@@ -398,12 +403,14 @@ def main(argv: list[str] | None = None) -> int:
         version = project_version(REPO_ROOT)
         if (
             args.plugin is None
+            and args.skill is None
             and not args.all
             and not (args.check or args.remove or args.restore)
         ):
-            parser.error("choose --all or at least one --plugin")
+            parser.error("choose --all, --plugin, or --skill")
         selected = tuple(args.plugin) if args.plugin else None
-        skills = collect_skills(marketplace, selected)
+        skill_ids = tuple(args.skill) if args.skill else None
+        skills = collect_skills(marketplace, selected, skill_ids)
         plugins = tuple(
             plugin.name
             for plugin in marketplace.plugins

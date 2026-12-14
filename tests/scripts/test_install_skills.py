@@ -249,3 +249,31 @@ def test_collect_skills_by_id(tmp_path: Path) -> None:
     assert [skill.skill_id for skill in selected] == ["two"]
     with pytest.raises(ModelError, match="unknown skill"):
         install_skills.collect_skills(market, None, ("nope",))
+
+
+def test_cli_accepts_a_single_skill(tmp_path: Path) -> None:
+    """``--skill`` alone is a valid selection."""
+    dest = tmp_path / "skills"
+
+    assert install_skills.main(["--skill", "ankyr-react", "--dest", str(dest)]) == 0
+
+    assert (dest / "ankyr-react" / "SKILL.md").is_file()
+    assert (
+        install_skills.main(["--skill", "ankyr-react", "--dest", str(dest), "--check"])
+        == 0
+    )
+
+
+def test_restore_removes_skills_added_after_the_backup(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    write_repo(repo, "1.0.0", {"one": "v1"})
+    dest = tmp_path / "dest"
+    install_repo(repo, dest)
+
+    write_repo(repo, "1.1.0", {"one": "v2", "two": "new"})
+    install_repo(repo, dest)
+
+    install_skills.restore(dest)
+
+    assert (dest / "one" / "SKILL.md").is_file()
+    assert not (dest / "two").exists()

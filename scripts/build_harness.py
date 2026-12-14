@@ -12,7 +12,9 @@ Usage:
 
 Cursor output is written in place so a regression shows up in the diff.
 Claude rules are written under ``dist/claude/rules``; the installer copies
-them to ``.claude/rules`` or ``~/.claude/rules``.
+them to ``.claude/rules`` or ``~/.claude/rules``. Cursor hooks move to
+``hooks/cursor.json`` so ``hooks/hooks.json`` can hold the Claude schema,
+which Claude always auto-loads.
 """
 
 from __future__ import annotations
@@ -24,6 +26,10 @@ from pathlib import Path
 
 from harness.model import Marketplace, ModelError, Plugin, load_marketplace
 from harness.render import (
+    claude_agents,
+    claude_hooks,
+    claude_manifest,
+    claude_marketplace,
     claude_rules,
     cursor_hooks,
     cursor_manifest,
@@ -55,16 +61,29 @@ def _cursor_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
         outputs[manifest_path] = dump_json(cursor_manifest(plugin, version))
         hooks = cursor_hooks(plugin)
         if hooks is not None:
-            outputs[plugin.root / "hooks" / "hooks.json"] = dump_json(hooks)
+            # Cursor honours the manifest path, so ``hooks/hooks.json`` stays
+            # free for Claude, which always auto-loads that file name.
+            outputs[plugin.root / "hooks" / "cursor.json"] = dump_json(hooks)
     return outputs
 
 
-def _claude_outputs(marketplace: Marketplace) -> dict[Path, str]:
-    root = REPO_ROOT / "dist" / "claude" / "rules"
-    outputs: dict[Path, str] = {}
+def _claude_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
+    rules_root = REPO_ROOT / "dist" / "claude" / "rules"
+    outputs: dict[Path, str] = {
+        REPO_ROOT / ".claude-plugin" / "marketplace.json": dump_json(
+            claude_marketplace(marketplace)
+        )
+    }
     for plugin in marketplace.plugins:
+        manifest_path = plugin.root / ".claude-plugin" / "plugin.json"
+        outputs[manifest_path] = dump_json(claude_manifest(plugin, version))
+        hooks = claude_hooks(plugin)
+        if hooks is not None:
+            outputs[plugin.root / "hooks" / "hooks.json"] = dump_json(hooks)
+        for rel, text in claude_agents(plugin).items():
+            outputs[plugin.root / rel] = text
         for rel, text in claude_rules(plugin).items():
-            outputs[root / rel] = text
+            outputs[rules_root / rel] = text
     return outputs
 
 
@@ -76,7 +95,7 @@ def build_outputs(
     if provider in ("all", "cursor"):
         outputs.update(_cursor_outputs(marketplace, version))
     if provider in ("all", "claude"):
-        outputs.update(_claude_outputs(marketplace))
+        outputs.update(_claude_outputs(marketplace, version))
     return outputs
 
 

@@ -14,6 +14,10 @@ hooks:
   - command: bash ./hooks/run-python.sh review_loop_git_guard.py
     matcher: (^|[;&|]\s*)git\s
     failClosed: true
+    claude:
+      event: PreToolUse
+      matcher: Bash
+      if: Bash(git *)
   afterFileEdit:
   - command: bash ./hooks/run-python.sh npm_dep_gate.py
   afterShellExecution:

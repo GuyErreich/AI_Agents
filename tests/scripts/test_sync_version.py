@@ -47,6 +47,7 @@ def test_sync_updates_drifted_json(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(sync_version, "PYPROJECT", pyproject)
     monkeypatch.setattr(sync_version, "MARKETPLACE_JSON", market)
     monkeypatch.setattr(sync_version, "plugin_json_paths", lambda: [plugin])
+    monkeypatch.setattr(sync_version, "claude_plugin_json_paths", lambda: [])
 
     assert sync_version.main(["--check"]) == 1
     assert sync_version.main([]) == 0
@@ -55,3 +56,28 @@ def test_sync_updates_drifted_json(tmp_path: Path, monkeypatch) -> None:
         json.loads(market.read_text(encoding="utf-8"))["metadata"]["version"] == "9.9.9"
     )
     assert sync_version.main(["--check"]) == 0
+
+
+def test_claude_plugin_paths_come_from_marketplace(tmp_path: Path, monkeypatch) -> None:
+    """Claude manifests are discovered from the root marketplace sources."""
+    marketplace = tmp_path / ".claude-plugin" / "marketplace.json"
+    marketplace.parent.mkdir(parents=True)
+    marketplace.write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "owner": {"name": "Tester"},
+                "plugins": [
+                    {"name": "demo", "source": "./plugins/demo"},
+                    {"name": "external", "source": "github:owner/repo"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sync_version, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(sync_version, "CLAUDE_MARKETPLACE_JSON", marketplace)
+
+    paths = sync_version.claude_plugin_json_paths()
+
+    assert paths == [tmp_path / "plugins" / "demo" / ".claude-plugin" / "plugin.json"]
