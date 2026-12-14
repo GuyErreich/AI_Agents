@@ -31,8 +31,14 @@ jobs:
       - name: Sync dev dependencies
         run: uv sync --group dev
 
+      - name: Require source-only dev checkouts
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+        run: ./ankyr build --check-source
+
       - name: Check committed provider files
-        if: github.ref_name != 'dev' && github.base_ref != 'dev'
+        if: >-
+          github.ref == 'refs/heads/staging' || github.base_ref == 'staging' ||
+          github.ref == 'refs/heads/main' || github.base_ref == 'main'
         run: ./ankyr build --check
 
       - name: Generate provider files and coverage

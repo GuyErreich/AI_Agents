@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -37,6 +38,32 @@ from harness.render import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_check_source_rejects_tracked_provider_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(build_harness, "REPO_ROOT", tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    generated = (
+        "dist/opencode/demo/index.ts",
+        "dist/claude/rules/demo/nested/rule.md",
+        "plugins/demo/.cursor-plugin/plugin.json",
+    )
+    source = "plugins/demo/skills/demo-skill/SKILL.md"
+    local = "plugins/demo/skills/demo-skill/agents/openai.yaml"
+    for path in (*generated, source, local):
+        full_path = tmp_path / path
+        full_path.parent.mkdir(parents=True, exist_ok=True)
+        full_path.write_text("content\n", encoding="utf-8")
+    subprocess.run(["git", "add", "--", source], cwd=tmp_path, check=True)
+    assert build_harness.main(["--check-source"]) == 0
+
+    subprocess.run(["git", "add", "--", *generated], cwd=tmp_path, check=True)
+    assert build_harness.main(["--check-source"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        f"tracked provider output: {path}" for path in sorted(generated)
+    ]
 
 
 def write_plugin(

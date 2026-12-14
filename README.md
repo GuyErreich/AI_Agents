@@ -190,9 +190,11 @@ The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The
 Run `./ankyr build --report /tmp/ankyr-coverage.json` to see how each source
 skill, rule, subagent, hook, and skill resource reaches every provider. Use
 `./ankyr build --prune` after a rename or deletion to clear old files from
-reserved generated paths. On `dev`, commit the source change. CI regenerates the provider files there.
+reserved generated paths. Commit the canonical sources on `dev`. CI checks for
+tracked provider output, generates a fresh copy in its checkout, and validates it.
 Run `./ankyr build --prune` before using a dev checkout as a local marketplace.
-Staging and production marketplaces ship the files generated during promotion.
+Promotion commits the generated files to `staging` and `main` for their native
+marketplaces and release bundles.
 
 Codex bundles rules without a native file trigger as optional guides under
 `dist/codex/<plugin>/rules/`. OpenCode packages these under `rules/`. Consult
@@ -206,7 +208,7 @@ the guide when its file patterns match the task.
 | Staging | `staging` | `X.Y.Z-rc` | Team marketplace preview |
 | Production | `main` | `X.Y.Z` | Public + stable team |
 
-Versioning and promotion use [Action-Semver-Control](https://github.com/GuyErreich/Action-Semver-Control). See [docs/RELEASE.md](docs/RELEASE.md) for GitHub App secrets, environments, and the release gate.
+[Action-Semver-Control](https://github.com/GuyErreich/Action-Semver-Control) versions and tags `dev`. The promotion workflow prepares and publishes the staging and production trees. See [docs/RELEASE.md](docs/RELEASE.md) for GitHub App secrets, environments, and the release gate.
 
 ## Layout
 
@@ -264,6 +266,8 @@ Requires [uv](https://docs.astral.sh/uv/), Python 3.12+, and Node.js on `PATH`. 
 ```bash
 uv sync --group dev
 uv audit --frozen
+./ankyr build --check-source   # feature branches based on dev
+./ankyr build --prune
 uv run python scripts/sync_version.py --check
 ./ankyr build --check
 ./ankyr validate

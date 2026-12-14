@@ -113,21 +113,9 @@ uv run python scripts/bootstrap_github.py --dry-run
 
 ## Version sync
 
-`Action-Semver-Control` updates (via `version_files` in `auto_semver_config.yml`):
-
-- `pyproject.toml`
-- `plugins/ankyr/.cursor-plugin/plugin.json`
-- `plugins/ankyr-review/.cursor-plugin/plugin.json`
-- `plugins/ankyr-git/.cursor-plugin/plugin.json`
-- `plugins/ankyr-authoring/.cursor-plugin/plugin.json`
-- `plugins/ankyr-python/.cursor-plugin/plugin.json`
-- `plugins/ankyr-node/.cursor-plugin/plugin.json`
-- `plugins/ankyr-web/.cursor-plugin/plugin.json`
-- `plugins/ankyr-designer/.cursor-plugin/plugin.json`
-- `plugins/ankyr-writing/.cursor-plugin/plugin.json`
-- `plugins/ankyr-cpp/.cursor-plugin/plugin.json`
-- `plugins/ankyr-unreal/.cursor-plugin/plugin.json`
-- `.cursor-plugin/marketplace.json`
+`Action-Semver-Control` updates `pyproject.toml` through `version_files` in
+`auto_semver_config.yml`. Promotion sets the destination version in
+`pyproject.toml` before generating the provider manifests.
 
 `uv.lock` is **not** in `version_files`. `lock_sync.ecosystems: [uv]` patches the root package version inside the existing lock to PEP 440 (`1.3.1-dev` becomes `1.3.1.dev0`). The action installs a private `uv` for itself and does not use that binary to re-lock the caller repo. Run `uv lock` when dependencies change; a version-only bump does not need a full re-lock.
 
@@ -149,6 +137,7 @@ Requires uv, Python 3.12+, and Node.js on `PATH`. Pytest runs `catalog/catalog.j
 ```bash
 uv sync --group dev
 uv audit --frozen
+./ankyr build --prune
 uv run python scripts/release_gate.py
 uv run python scripts/validate_plugin.py
 uv run pytest
@@ -180,9 +169,10 @@ the installation instructions that match that version.
 
 ### Prepare and publish
 
-PR CI generates providers from source and uploads a coverage report. The dev
-Pages build also regenerates before rendering. Git marketplaces on staging
-and production use the provider files committed by promotion.
+The `dev` Git tree contains the canonical plugin sources. PR CI rejects tracked
+provider outputs before generating them from source and uploading a coverage
+report. The dev Pages build also generates before rendering. Git marketplaces on
+`staging` and `main` use the provider files committed by promotion.
 
 Action Semver Control still versions and tags dev. Each new dev tag starts
 Semver Promotion for staging. Use workflow dispatch from `dev` to promote an
