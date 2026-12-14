@@ -161,3 +161,19 @@ CI uploads Cobertura XML via `actions/upload-code-coverage`. Land coverage on `m
 ## Public marketplace checklist
 
 Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production stays **manual** (`staging→main` with `auto_promote: false` plus environment reviewer).
+
+## Multi-harness download
+
+Staging and production release workflows build the multi-harness archive and
+skill index from the tagged Git tree. Each release keeps the core tarball
+`ankyr-<tag>.tar.gz` and adds `ankyr-harness-<tag>.tar.gz` with its matching
+`ankyr-harness-<tag>-index.json`. The index identifies the source commit,
+required plugins, and SHA-256 hashes for each skill's files.
+
+Reproduce the assets locally from a tag and consult the bundled README for
+the installation instructions that match that version.
+
+```bash
+uv run --locked python scripts/build_release_bundle.py \
+  --ref <tag> --expect-version <tag> --out /tmp/ankyr-release
+```
