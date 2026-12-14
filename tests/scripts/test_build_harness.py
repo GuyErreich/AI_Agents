@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -20,6 +21,12 @@ from harness.render import (
     claude_manifest,
     claude_marketplace,
     claude_rules,
+    codex_agents,
+    codex_hooks,
+    codex_instructions,
+    codex_manifest,
+    codex_marketplace,
+    codex_skill_metadata,
     cursor_hooks,
     cursor_manifest,
     cursor_marketplace,
@@ -474,3 +481,195 @@ def test_claude_outputs_own_hooks_json_and_agents(
         tmp_path / "dist" / "claude" / "rules" / "demo" / "core" / "floor.md" in outputs
     )
     assert plugin_dir / "hooks" / "cursor.json" not in outputs
+
+
+def test_codex_manifest_uses_portable_extensions(tmp_path: Path) -> None:
+    plugin_dir = write_plugin(
+        tmp_path, hooks={"version": 1, "hooks": {"stop": [{"command": "x"}]}}
+    )
+    plugin = load_plugin(plugin_dir)
+
+    rendered = codex_manifest(plugin, "1.2.3")
+
+    assert rendered["name"] == "demo"
+    assert rendered["version"] == "1.2.3"
+    openai = rendered["extensions"]["com.openai"]  # type: ignore[index]
+    assert openai["hooks"] == "./.codex-plugin/hooks.json"  # type: ignore[index]
+    assert openai["interface"]["displayName"] == "Demo"  # type: ignore[index]
+    assert openai["interface"]["shortDescription"] == "demo summary"  # type: ignore[index]
+    assert "skills" not in rendered
+
+
+def test_codex_manifest_omits_hooks_without_hook_policy(tmp_path: Path) -> None:
+    plugin = load_plugin(write_plugin(tmp_path))
+
+    rendered = codex_manifest(plugin, "1.2.3")
+
+    openai = rendered["extensions"]["com.openai"]  # type: ignore[index]
+    assert "hooks" not in openai  # type: ignore[operator]
+
+
+def test_codex_marketplace_uses_local_sources() -> None:
+    rendered = codex_marketplace(load_marketplace(REPO_ROOT))
+
+    first = rendered["plugins"][0]  # type: ignore[index]
+    assert first["name"] == "ankyr"  # type: ignore[index]
+    assert first["source"] == {  # type: ignore[index]
+        "source": "local",
+        "path": "./plugins/ankyr",
+    }
+    assert first["policy"]["installation"] == "AVAILABLE"  # type: ignore[index]
+    assert first["policy"]["authentication"] == "ON_INSTALL"  # type: ignore[index]
+    assert len(rendered["plugins"]) == 11  # type: ignore[arg-type]
+
+
+def test_codex_hooks_translate_events_and_resolve_plugin_root(
+    tmp_path: Path,
+) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={
+            "version": 1,
+            "hooks": {
+                "beforeShellExecution": [
+                    {"command": "bash ./hooks/guard.py", "failClosed": True}
+                ],
+                "afterFileEdit": [{"command": "bash ./hooks/edit.py"}],
+                "afterShellExecution": [
+                    {
+                        "command": "bash ./hooks/deps.py",
+                        "matcher": "(npm\\s+install)",
+                    }
+                ],
+                "subagentStop": [
+                    {"command": "bash ./hooks/round.py", "matcher": "pr-reviewer"}
+                ],
+                "stop": [{"command": "bash ./hooks/stop.py", "loop_limit": 2}],
+            },
+        },
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    rendered = codex_hooks(plugin)
+
+    assert rendered is not None
+    hooks = rendered["hooks"]
+    assert list(hooks) == [
+        "PreToolUse",
+        "PostToolUse",
+        "SubagentStop",
+        "Stop",
+    ]
+    guard = hooks["PreToolUse"][0]
+    handler = guard["hooks"][0]
+    assert guard["matcher"] == "Bash"
+    assert handler["command"] == 'bash "${PLUGIN_ROOT}"/hooks/guard.py'
+    assert "onFailure" not in handler
+    post = hooks["PostToolUse"]
+    assert [group["matcher"] for group in post] == ["Write|Edit", "Bash"]
+    assert hooks["SubagentStop"][0]["matcher"] == "pr-reviewer"
+    assert "loop_limit" not in hooks["Stop"][0]["hooks"][0]
+
+
+def test_codex_hooks_reject_unmapped_event(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        hooks={"version": 1, "hooks": {"madeUpEvent": [{"command": "x"}]}},
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    with pytest.raises(ModelError, match="no Codex mapping"):
+        codex_hooks(plugin)
+
+
+def test_codex_agents_render_toml(tmp_path: Path) -> None:
+    plugin_dir = write_plugin(tmp_path, agents=True)
+    (plugin_dir / "agents" / "helper.md").write_text(
+        "---\nname: helper\ndescription: Helps out\nmodel: inherit\n"
+        "background: true\n---\n\nDo the thing.\n",
+        encoding="utf-8",
+    )
+    plugin = load_plugin(plugin_dir)
+
+    rendered = codex_agents(plugin)
+
+    assert list(rendered) == ["agents/demo/helper.toml"]
+    data = tomllib.loads(rendered["agents/demo/helper.toml"])
+    assert data["name"] == "helper"
+    assert data["description"] == "Helps out"
+    assert data["developer_instructions"] == "Do the thing.\n"
+
+
+def test_codex_skill_metadata_only_for_explicit_only_skills(
+    tmp_path: Path,
+) -> None:
+    plugin_dir = write_plugin(tmp_path)
+    (plugin_dir / "skills" / "demo-skill" / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: Explicit\n"
+        "disable-model-invocation: true\n---\n",
+        encoding="utf-8",
+    )
+    (plugin_dir / "skills" / "quiet-skill").mkdir()
+    (plugin_dir / "skills" / "quiet-skill" / "SKILL.md").write_text(
+        "---\nname: quiet-skill\ndescription: Implicit\n---\n",
+        encoding="utf-8",
+    )
+    plugin = load_plugin(plugin_dir)
+
+    rendered = codex_skill_metadata(plugin)
+
+    assert rendered == {
+        "skills/demo-skill/agents/openai.yaml": (
+            "policy:\n  allow_implicit_invocation: false\n"
+        )
+    }
+
+
+def test_codex_instructions_only_always_on_rules(tmp_path: Path) -> None:
+    write_plugin(
+        tmp_path,
+        rules={
+            "group/always.mdc": (
+                "---\ndescription: Always\nalwaysApply: true\n---\n\n# Always\n"
+            ),
+            "group/scoped.mdc": (
+                "---\ndescription: Scoped\nglobs:\n  - '**/*.ts'\n"
+                "alwaysApply: false\n---\n\n# Scoped\n"
+            ),
+        },
+    )
+    plugin = load_plugin(tmp_path / "plugins" / "demo")
+
+    rendered = codex_instructions(plugin)
+
+    assert rendered is not None
+    assert "# Always" in rendered
+    assert "# Scoped" not in rendered
+    assert codex_instructions(load_plugin(write_plugin(tmp_path / "bare"))) is None
+
+
+def test_codex_outputs_wire_manifest_hooks_agents_and_metadata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin_dir = write_plugin(
+        tmp_path,
+        agents=True,
+        hooks={"version": 1, "hooks": {"stop": [{"command": "x"}]}},
+    )
+    (plugin_dir / "skills" / "demo-skill" / "SKILL.md").write_text(
+        "---\nname: demo-skill\ndescription: Explicit\n"
+        "disable-model-invocation: true\n---\n",
+        encoding="utf-8",
+    )
+    write_marketplace(tmp_path)
+    monkeypatch.setattr(build_harness, "REPO_ROOT", tmp_path)
+    market = load_marketplace(tmp_path)
+
+    outputs = build_harness.build_outputs(market, "1.0.0", "codex")
+
+    assert tmp_path / ".agents" / "plugins" / "marketplace.json" in outputs
+    assert plugin_dir / "plugin.json" in outputs
+    assert plugin_dir / ".codex-plugin" / "hooks.json" in outputs
+    assert plugin_dir / "skills" / "demo-skill" / "agents" / "openai.yaml" in outputs
+    assert tmp_path / "dist" / "codex" / "agents" / "demo" / "helper.toml" in outputs
+    assert plugin_dir / ".claude-plugin" / "plugin.json" not in outputs

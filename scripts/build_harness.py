@@ -14,7 +14,10 @@ Cursor output is written in place so a regression shows up in the diff.
 Claude rules are written under ``dist/claude/rules``; the installer copies
 them to ``.claude/rules`` or ``~/.claude/rules``. Cursor hooks move to
 ``hooks/cursor.json`` so ``hooks/hooks.json`` can hold the Claude schema,
-which Claude always auto-loads.
+which Claude always auto-loads. Codex output is a portable root
+``plugin.json`` plus ``.codex-plugin/hooks.json`` in place; Codex agents,
+skill invocation metadata, and always-on instruction bundles are written
+under ``dist/codex`` or beside each explicit-only skill.
 """
 
 from __future__ import annotations
@@ -31,6 +34,12 @@ from harness.render import (
     claude_manifest,
     claude_marketplace,
     claude_rules,
+    codex_agents,
+    codex_hooks,
+    codex_instructions,
+    codex_manifest,
+    codex_marketplace,
+    codex_skill_metadata,
     cursor_hooks,
     cursor_manifest,
     cursor_marketplace,
@@ -38,7 +47,7 @@ from harness.render import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROVIDERS = ("cursor", "claude")
+PROVIDERS = ("cursor", "claude", "codex")
 
 
 def project_version(root: Path) -> str:
@@ -87,6 +96,30 @@ def _claude_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
     return outputs
 
 
+def _codex_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
+    codex_root = REPO_ROOT / "dist" / "codex"
+    outputs: dict[Path, str] = {
+        REPO_ROOT / ".agents" / "plugins" / "marketplace.json": dump_json(
+            codex_marketplace(marketplace)
+        )
+    }
+    for plugin in marketplace.plugins:
+        outputs[plugin.root / "plugin.json"] = dump_json(
+            codex_manifest(plugin, version)
+        )
+        hooks = codex_hooks(plugin)
+        if hooks is not None:
+            outputs[plugin.root / ".codex-plugin" / "hooks.json"] = dump_json(hooks)
+        for rel, text in codex_skill_metadata(plugin).items():
+            outputs[plugin.root / rel] = text
+        for rel, text in codex_agents(plugin).items():
+            outputs[codex_root / rel] = text
+        instructions = codex_instructions(plugin)
+        if instructions is not None:
+            outputs[codex_root / "instructions" / f"{plugin.name}.md"] = instructions
+    return outputs
+
+
 def build_outputs(
     marketplace: Marketplace, version: str, provider: str
 ) -> dict[Path, str]:
@@ -96,6 +129,8 @@ def build_outputs(
         outputs.update(_cursor_outputs(marketplace, version))
     if provider in ("all", "claude"):
         outputs.update(_claude_outputs(marketplace, version))
+    if provider in ("all", "codex"):
+        outputs.update(_codex_outputs(marketplace, version))
     return outputs
 
 

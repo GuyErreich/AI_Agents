@@ -4,9 +4,10 @@
 
 """Render the neutral tree into harness-specific files.
 
-Cursor and Claude renderers are implemented. Cursor hooks land in
+Cursor, Claude, and Codex renderers are implemented. Cursor hooks land in
 ``hooks/cursor.json`` because Claude always auto-loads ``hooks/hooks.json``;
-the Claude renderer owns that file name.
+the Claude renderer owns that file name. Codex hooks live at
+``.codex-plugin/hooks.json``, named from the portable root manifest.
 """
 
 from __future__ import annotations
@@ -280,3 +281,198 @@ def claude_agents(plugin: Plugin) -> dict[str, str]:
         f"claude-agents/{name}": _claude_agent(plugin.root / "agents" / name)
         for name in plugin.agents
     }
+
+
+# Neutral event -> (Codex event, default tool matcher). The event names match
+# Claude's PascalCase set, but Codex matchers filter on its own tool names
+# (``Bash``, ``apply_patch`` and its ``Edit``/``Write`` aliases) and on the
+# plain subagent ``agent_type``, so no plugin namespace is added.
+CODEX_EVENTS: dict[str, tuple[str, str | None]] = {
+    "sessionStart": ("SessionStart", None),
+    "sessionEnd": ("SessionEnd", None),
+    "stop": ("Stop", None),
+    "subagentStart": ("SubagentStart", None),
+    "subagentStop": ("SubagentStop", None),
+    "beforeShellExecution": ("PreToolUse", "Bash"),
+    "afterShellExecution": ("PostToolUse", "Bash"),
+    "afterFileEdit": ("PostToolUse", "Write|Edit"),
+    "beforeReadFile": ("PreToolUse", "Read"),
+    "beforeSubmitPrompt": ("UserPromptSubmit", None),
+    "preCompact": ("PreCompact", None),
+    "postCompact": ("PostCompact", None),
+}
+
+
+def _codex_command(command: str) -> str:
+    """Resolve a neutral script path through ``${PLUGIN_ROOT}``."""
+    if command.startswith("bash ./hooks/"):
+        return 'bash "${PLUGIN_ROOT}"/hooks/' + command[len("bash ./hooks/") :]
+    if command.startswith("./"):
+        return f'"${{PLUGIN_ROOT}}/{command[2:]}"'
+    return command
+
+
+def _codex_group(handler: HookHandler, matcher: str | None) -> JsonObject:
+    entry: JsonObject = {
+        "type": "command",
+        "command": _codex_command(handler.command),
+    }
+    group: JsonObject = {"hooks": [entry]}
+    if matcher:
+        group["matcher"] = matcher
+    return group
+
+
+def codex_hooks(plugin: Plugin) -> JsonObject | None:
+    """Return the Codex ``.codex-plugin/hooks.json`` body, or ``None``.
+
+    Neutral events compile to PascalCase events with nested handler arrays.
+    Codex has no ``onFailure`` or permission-rule ``if`` field and no
+    ``loop_limit``; the hook scripts enforce those policies themselves.
+    Only subagent events keep the neutral matcher, which Codex applies to
+    the plain agent ``name``; tool events use Codex tool-name matchers.
+    """
+    if plugin.hooks is None:
+        return None
+    events: dict[str, JsonValue] = {}
+    for neutral, handlers in plugin.hooks.events.items():
+        for handler in handlers:
+            target, default_matcher = CODEX_EVENTS.get(neutral, (None, None))
+            if target is None:
+                raise ModelError(f"{plugin.name}: no Codex mapping for `{neutral}`")
+            if neutral.startswith("subagent") and handler.matcher:
+                matcher = handler.matcher
+            else:
+                matcher = default_matcher
+            groups = events.setdefault(target, [])
+            assert isinstance(groups, list)
+            groups.append(_codex_group(handler, matcher))
+    return {
+        "description": f"Ankyr {plugin.name} hook policy",
+        "hooks": events,
+    }
+
+
+def codex_manifest(plugin: Plugin, version: str) -> JsonObject:
+    """Return the portable root ``plugin.json``.
+
+    Portable identity and metadata stay at the root; OpenAI-specific
+    presentation and the hooks path live under ``extensions.com.openai``.
+    Skills are discovered from the root ``skills/`` directory, so the
+    manifest needs no ``skills`` key. Declaring ``hooks`` replaces Codex's
+    default ``hooks/hooks.json`` discovery, which is Claude's schema here.
+    """
+    openai: JsonObject = {}
+    if plugin.has_hooks:
+        openai["hooks"] = "./.codex-plugin/hooks.json"
+    openai["interface"] = {
+        "displayName": plugin.display_name,
+        "shortDescription": plugin.summary,
+        "longDescription": plugin.description,
+        "developerName": plugin.author,
+    }
+    return {
+        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        "name": plugin.name,
+        "version": version,
+        "description": plugin.description,
+        "author": {"name": plugin.author},
+        "homepage": plugin.homepage,
+        "repository": plugin.repository,
+        "license": plugin.license,
+        "keywords": list(plugin.keywords),
+        "extensions": {"com.openai": openai},
+    }
+
+
+def codex_marketplace(marketplace: Marketplace) -> JsonObject:
+    """Return ``.agents/plugins/marketplace.json``."""
+    entries: list[JsonValue] = [
+        {
+            "name": plugin.name,
+            "source": {
+                "source": "local",
+                "path": f"./plugins/{plugin.name}",
+            },
+            "policy": {
+                "installation": "AVAILABLE",
+                "authentication": "ON_INSTALL",
+            },
+            "category": "Developer Tools",
+        }
+        for plugin in _ordered_plugins(marketplace)
+    ]
+    return {
+        "name": marketplace.name,
+        "interface": {"displayName": marketplace.name.title()},
+        "plugins": entries,
+    }
+
+
+def _toml_string(value: str) -> str:
+    """Return a TOML string literal for generated agent files."""
+    if "'''" not in value:
+        return "'''\n" + value.strip() + "\n'''"
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _codex_agent(path: Path) -> str:
+    """Map one canonical agent file to a Codex custom-agent TOML file."""
+    fields, body = split_frontmatter(path.read_text(encoding="utf-8"), path)
+    name = fields.get("name")
+    agent_name = name if isinstance(name, str) and name else path.stem
+    description = fields.get("description")
+    agent_description = description if isinstance(description, str) else ""
+    return (
+        f"name = {json.dumps(agent_name, ensure_ascii=False)}\n"
+        f"description = {json.dumps(agent_description, ensure_ascii=False)}\n"
+        f"developer_instructions = {_toml_string(body)}\n"
+    )
+
+
+def codex_agents(plugin: Plugin) -> dict[str, str]:
+    """Return ``{path under dist/codex: file text}`` for Codex agents."""
+    return {
+        f"agents/{plugin.name}/{Path(name).stem}.toml": _codex_agent(
+            plugin.root / "agents" / name
+        )
+        for name in plugin.agents
+    }
+
+
+def codex_skill_metadata(plugin: Plugin) -> dict[str, str]:
+    """Return Codex invocation policy for explicit-only skills.
+
+    A skill with ``disable-model-invocation: true`` frontmatter gets an
+    adjacent ``agents/openai.yaml`` that keeps it out of implicit
+    invocation, matching the canonical invocation policy.
+    """
+    skills_dir = plugin.root / "skills"
+    files: dict[str, str] = {}
+    if not skills_dir.is_dir():
+        return files
+    for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
+        fields, _body = split_frontmatter(
+            skill_md.read_text(encoding="utf-8"), skill_md
+        )
+        setting = fields.get("disable-model-invocation")
+        explicit_only = setting is True or (
+            isinstance(setting, str) and setting.lower() == "true"
+        )
+        if explicit_only:
+            rel = f"skills/{skill_md.parent.name}/agents/openai.yaml"
+            files[rel] = "policy:\n  allow_implicit_invocation: false\n"
+    return files
+
+
+def codex_instructions(plugin: Plugin) -> str | None:
+    """Return always-on rule bodies as an ``AGENTS.md``-ready text, or None.
+
+    File-scoped rules have no Codex equivalent; they stay reachable through
+    their language skills, so only ``alwaysApply`` bodies are bundled here.
+    """
+    bodies = [rule.body.strip() for rule in plugin.rules if rule.always_apply]
+    if not bodies:
+        return None
+    sections = "\n\n".join(bodies)
+    return f"# Ankyr {plugin.name} \u2014 always-on instructions\n\n{sections}\n"

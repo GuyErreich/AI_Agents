@@ -755,6 +755,7 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
 
     check_manifest_paths(_rel(manifest_path), manifest, errors)
     check_logo(plugin_root, manifest, errors)
+    check_codex_manifest(plugin_root, errors)
 
     skills_dir = plugin_root / "skills"
     skill_files = sorted(skills_dir.rglob("SKILL.md")) if skills_dir.is_dir() else []
@@ -924,6 +925,84 @@ def check_claude_marketplace(errors: list[str]) -> None:
             errors.append(f"{_rel(path)}: plugins[{index}].source not found: {source}")
 
 
+def check_codex_manifest(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated portable Codex manifest when it exists."""
+    path = plugin_root / "plugin.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != plugin_root.name:
+        errors.append(f"{_rel(path)}: name must match the directory")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    extensions = data.get("extensions")
+    openai = extensions.get("com.openai") if isinstance(extensions, dict) else None
+    if not isinstance(openai, dict):
+        errors.append(f"{_rel(path)}: extensions.com.openai is required")
+        return
+    hooks_rel = openai.get("hooks")
+    if hooks_rel is not None:
+        if not isinstance(hooks_rel, str) or not hooks_rel.startswith("./"):
+            errors.append(f"{_rel(path)}: hooks must be a ./-relative path")
+            return
+        if ".." in Path(hooks_rel).parts:
+            errors.append(f"{_rel(path)}: hooks must stay inside the plugin root")
+            return
+        if not (plugin_root / hooks_rel[2:]).is_file():
+            errors.append(f"{_rel(path)}: hooks path not found: {hooks_rel}")
+
+
+def check_codex_marketplace(errors: list[str]) -> None:
+    """Check the root Codex marketplace entries resolve to plugin dirs."""
+    path = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        errors.append(f"{_rel(path)}: plugins must be a non-empty list")
+        return
+    for index, entry in enumerate(plugins):
+        if not isinstance(entry, dict):
+            errors.append(f"{_rel(path)}: plugins[{index}] must be an object")
+            continue
+        source = entry.get("source")
+        rel = source.get("path") if isinstance(source, dict) else source
+        if not isinstance(rel, str) or not rel.startswith("./") or ".." in rel:
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source.path must be a relative path"
+            )
+            continue
+        if not (REPO_ROOT / rel[2:]).is_dir():
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source.path not found: {rel}"
+            )
+        policy = entry.get("policy")
+        if not isinstance(policy, dict) or not policy.get("installation"):
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].policy.installation is required"
+            )
+
+
 def check_generated_drift(errors: list[str]) -> None:
     """Fail when committed generated files differ from the neutral tree."""
     import build_harness
@@ -948,6 +1027,7 @@ def main() -> int:
     errors: list[str] = []
     check_generated_drift(errors)
     check_claude_marketplace(errors)
+    check_codex_marketplace(errors)
     check_readme(errors)
     try:
         marketplace = _load_json(MARKETPLACE_PATH)

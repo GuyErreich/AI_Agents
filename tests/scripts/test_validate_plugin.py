@@ -464,3 +464,61 @@ def test_claude_marketplace_requires_existing_sources(
 
     assert len(errors) == 1
     assert "source not found: ./plugins/gone" in errors[0]
+
+
+def test_codex_manifest_reports_missing_hooks_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = tmp_path / "plugins" / "demo"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "version": "1.0.0",
+                "extensions": {"com.openai": {"hooks": "./.codex-plugin/hooks.json"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_codex_manifest(plugin, errors)
+
+    assert any("hooks path not found" in err for err in errors)
+
+
+def test_codex_marketplace_requires_existing_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marketplace = tmp_path / ".agents" / "plugins" / "marketplace.json"
+    marketplace.parent.mkdir(parents=True)
+    marketplace.write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "plugins": [
+                    {
+                        "name": "here",
+                        "source": {"source": "local", "path": "./plugins/here"},
+                        "policy": {"installation": "AVAILABLE"},
+                    },
+                    {
+                        "name": "gone",
+                        "source": {"source": "local", "path": "./plugins/gone"},
+                        "policy": {"installation": "AVAILABLE"},
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "plugins" / "here").mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+
+    errors: list[str] = []
+    validate_plugin.check_codex_marketplace(errors)
+
+    assert len(errors) == 1
+    assert "source.path not found: ./plugins/gone" in errors[0]

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-authoring",
+  "version": "1.15.0-dev",
+  "description": "Ankyr authoring — agent-library hierarchy and improvement protocol for skills and rules. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "authoring",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Authoring",
+        "shortDescription": "Ankyr authoring: agent-library hierarchy and improvement protocol.",
+        "longDescription": "Ankyr authoring — agent-library hierarchy and improvement protocol for skills and rules. Install with the Ankyr core plugin.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}
