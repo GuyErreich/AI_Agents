@@ -299,7 +299,7 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'data-repo="https://github.com/GuyErreich/AI_Agents"' in template
     assert 'id="install"' in template
     assert "https://github.com/GuyErreich/AI_Agents" in template
-    assert "Portable Cursor plugins." in template
+    assert "Portable agent plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
     assert 'src="catalog.js"' in template
@@ -418,3 +418,24 @@ def test_main_returns_one_and_prints_reason_on_error(
 
     assert code == 1
     assert "marketplace.yaml" in capsys.readouterr().err
+
+
+def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    plugin = root / "plugins/ankyr"
+    cursor_manifest = plugin / ".cursor-plugin/plugin.json"
+    cursor_manifest.parent.mkdir(exist_ok=True)
+    cursor_manifest.write_text("{}", encoding="utf-8")
+
+    catalog = bc.load_catalog(root, "staging")
+    details = bc.render_fragments(catalog)["plugins"]
+    assert "/blob/staging/README.md#install-in-cursor" in details
+    assert "#install-in-opencode" not in details
+
+    package = root / "dist/opencode/ankyr/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text("{}", encoding="utf-8")
+
+    details = bc.render_fragments(bc.load_catalog(root, "staging"))["plugins"]
+    assert "/blob/staging/README.md#install-in-opencode" in details
+    assert "dist/opencode/ankyr" in details

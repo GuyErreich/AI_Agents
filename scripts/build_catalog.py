@@ -100,6 +100,8 @@ class Plugin:
     rules: tuple[Supply, ...]
     agents: tuple[Supply, ...]
     hooks: tuple[Supply, ...]
+    setup: tuple[tuple[str, str, str], ...] = ()
+    requires: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -240,6 +242,40 @@ def _load_plugin(
             f"{_rel(plugin_dir / PLUGIN_REL, root)}: name {declared!r} != {slug!r}"
         )
     repository = _text(meta.get("repository")).rstrip("/")
+    readme = f"{repository}/blob/{source_ref}/README.md"
+    delivery = (
+        (
+            "Cursor",
+            "install-in-cursor",
+            plugin_dir / ".cursor-plugin/plugin.json",
+            "Import the marketplace and enable this plugin.",
+        ),
+        (
+            "Claude Code",
+            "install-in-claude-code",
+            plugin_dir / ".claude-plugin/plugin.json",
+            f"Install {slug}@ankyr and apply its companion rules.",
+        ),
+        (
+            "Codex",
+            "install-in-codex",
+            plugin_dir / "plugin.json",
+            f"Install {slug}@ankyr and apply its companion instructions or agents.",
+        ),
+        (
+            "OpenCode",
+            "install-in-opencode",
+            root / "dist/opencode" / slug / "package.json",
+            f"Register dist/opencode/{slug} in opencode.jsonc.",
+        ),
+        (
+            "Skills only",
+            "install-skills-in-any-agent",
+            root / "scripts/install_skills.py",
+            f"Select this plugin with --plugin {slug} and choose your agents.",
+        ),
+    )
+    requires = meta.get("requires")
     return Plugin(
         slug=slug,
         display_name=_text(meta.get("displayName")) or slug,
@@ -250,6 +286,14 @@ def _load_plugin(
         rules=_load_rules(plugin_dir, root),
         agents=_load_agents(plugin_dir, root),
         hooks=_load_hooks(plugin_dir, root),
+        setup=tuple(
+            (name, f"{readme}#{anchor}", instruction)
+            for name, anchor, artifact, instruction in delivery
+            if artifact.is_file()
+        ),
+        requires=tuple(_text(item) for item in requires)
+        if isinstance(requires, list)
+        else (),
     )
 
 
@@ -377,6 +421,24 @@ def _script_supplies(hooks: Sequence[Supply]) -> tuple[Supply, ...]:
     )
 
 
+def _render_setup(plugin: Plugin) -> str:
+    if not plugin.setup:
+        return ""
+    items = "".join(
+        f'<li><a href="{_e(url)}">{_e(name)}</a> — {_e(instruction)}</li>'
+        for name, url, instruction in plugin.setup
+    )
+    dependencies = (
+        f"<p>Required plugins: {_e(', '.join(plugin.requires))}.</p>"
+        if plugin.requires
+        else ""
+    )
+    return (
+        '<section class="detail-group"><h3>Set up this plugin</h3>'
+        f"{dependencies}<ul>{items}</ul></section>"
+    )
+
+
 def _render_plugin(plugin: Plugin) -> str:
     title_id = f"{plugin.slug}-title"
     groups = "\n".join(
@@ -398,6 +460,7 @@ def _render_plugin(plugin: Plugin) -> str:
         f'<p class="detail-meta">{_tag(plugin.shelf)}'
         f'<span class="detail-counts">{_e(_counts(plugin))}</span></p>\n'
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
+        f"{_render_setup(plugin)}\n"
         f"{groups}\n"
         f'<p class="source"><a href="{_e(plugin.source_url)}">'
         "Source on GitHub</a></p>\n"
