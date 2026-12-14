@@ -58,7 +58,7 @@ jobs:
 
       - name: Generate and test the release candidate
         run: |
-          uv run --locked python scripts/promote_release.py prepare \
+          uv run --locked python scripts/prepare_release.py \
             --root promotion-source --source-tag "$SOURCE_TAG" \
             --branch "$TARGET_BRANCH" --artifact "$RUNNER_TEMP/promotion"
 
@@ -72,7 +72,7 @@ jobs:
   publish:
     if: ${{ !inputs.dry_run }}
     needs: prepare
-    name: Publish verified branch and tag
+    name: Publish the prepared release commit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout workflow tools
@@ -88,11 +88,6 @@ jobs:
           name: validated-promotion
           path: ${{ runner.temp }}/promotion
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          python-version: "3.12"
-
       - name: Get GitHub App Token
         uses: ./.github/actions/app-authentication
         id: app-token
@@ -103,7 +98,51 @@ jobs:
       - name: Publish the validated tree
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ARTIFACT: ${{ runner.temp }}/promotion
+          APP_NAME: ${{ steps.app-token.outputs.user-name }}
+          APP_EMAIL: ${{ steps.app-token.outputs.user-email }}
         run: |
-          uv run --locked python scripts/promote_release.py publish \
-            --source-tag "$SOURCE_TAG" --branch "$TARGET_BRANCH" \
-            --repository "$GITHUB_REPOSITORY" --artifact "$RUNNER_TEMP/promotion"
+          set -euo pipefail
+          gh auth setup-git
+          git fetch --tags --force origin
+          candidate="$ARTIFACT/candidate.json"
+          source_tag=$(jq -r .source_tag "$candidate")
+          source=$(jq -r .source "$candidate")
+          base=$(jq -r .base "$candidate")
+          tree=$(jq -r .tree "$candidate")
+          version=$(jq -r .version "$candidate")
+          repo="$GITHUB_REPOSITORY"
+          scratch="ankyr-promotion-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # Rebuilding the index proves the shipped tree is the tested tree.
+          test "$(git rev-parse "refs/tags/$source_tag^{commit}")" = "$source"
+          git read-tree "$source"
+          git apply --cached --binary "$ARTIFACT/candidate.patch"
+          test "$(git write-tree)" = "$tree"
+          current=$(gh api "repos/$repo/git/ref/heads/$TARGET_BRANCH" --jq .object.sha)
+          if [ "$(gh api "repos/$repo/git/commits/$current" --jq .tree.sha)" = "$tree" ]; then
+            # A previous run advanced the branch; finish by tagging that commit.
+            sha="$current"
+          else
+            # Upload the validated objects, then let GitHub sign the release commit.
+            promise=$(git -c user.name="$APP_NAME" -c user.email="$APP_EMAIL" \
+              commit-tree "$tree" -p "$base" \
+              -m "chore(release): promote $source_tag to $version" \
+              -m "Source: $source")
+            git push origin "$promise:refs/tags/$scratch"
+            payload=$(jq -n \
+              --arg message "chore(release): promote $source_tag to $version" \
+              --arg tree "$tree" --arg parent "$base" \
+              '{message: $message, tree: $tree, parents: [$parent]}')
+            sha=$(printf '%s' "$payload" | gh api "repos/$repo/git/commits" \
+              --input - --jq .sha)
+            gh api -X PATCH "repos/$repo/git/refs/heads/$TARGET_BRANCH" \
+              -f sha="$sha" -F force=false
+            gh api -X DELETE "repos/$repo/git/refs/tags/$scratch"
+          fi
+          existing=$(gh api "repos/$repo/git/ref/tags/$version" \
+            --jq .object.sha 2>/dev/null || true)
+          if [ "$existing" = "$sha" ]; then
+            echo "Release $version is already tagged."
+            exit 0
+          fi
+          gh api "repos/$repo/git/refs" -f ref="refs/tags/$version" -f sha="$sha"

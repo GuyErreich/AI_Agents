@@ -192,14 +192,18 @@ review gates GitHub Release publication.
 1. The read-only job pins the source tag and destination tip, takes the source
    snapshot, and updates its release metadata. It regenerates the provider
    files, validates the destination version, and smoke-tests the archive.
-2. The publish job recreates the validated tree from its patch before uploading
-   any Git objects. It compares the GitHub tree hash, verifies the App-signed
-   commit, and updates the destination branch without a force push. It tags
-   that exact commit.
-3. The tag workflows build release assets from the signed commit. The bundle
+2. The publish job rebuilds the tree from that patch and stops unless the
+   resulting hash matches the validated one. It creates a GitHub-signed commit
+   with that tree, advances the destination branch, and tags the commit.
+3. The tag workflows build release assets from the tagged commit. The bundle
    index points at that commit and its contents match the validated file tree.
 
+Because the release App is a ruleset bypass actor, it updates the protected
+branch directly instead of opening a pull request. The prepare job's gate and
+the tree-hash check are what authorize the update. Development commits still
+use Auto Semver Control's verified commits.
+
 If publishing stops after the branch advances and before tagging, rerun the
-failed publish job from the same workflow run. It verifies the existing commit
-against that run's artifact before creating the tag. If the branch moved to a
-different tree, prepare a fresh candidate.
+failed publish job: it tags the existing branch tip when the tip's tree matches
+the artifact. If the branch moved to a different tree, prepare a fresh
+candidate.
