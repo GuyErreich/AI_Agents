@@ -68,12 +68,19 @@ uv run python scripts/harness_doctor.py --provider opencode --plugin ankyr-web -
 
 The doctor compares runtime-discovered skills with this checkout and lists their source paths. It reports native skill discovery for Codex and OpenCode. Live T3 behavior has a separate verification step.
 
+### Install from a release
+
+Choose a tag on [GitHub Releases](https://github.com/GuyErreich/AI_Agents/releases)
+and download its `ankyr-harness-<tag>.tar.gz` and matching skill index when
+available. Extract the archive and run the installer from that directory. Its
+README, skills, provider packages, and companion files come from the same tag.
+
 ### Copyable setup prompt
 
 ```text
 Set up Ankyr for me from https://github.com/GuyErreich/AI_Agents/releases/latest.
 Ask me for any missing choices about skills or plugins, target agents, and project or user scope.
-Use the matching release's README. For individual skills, preview and run the skills installer with the selected targets. For full plugins, follow each target's native installation steps and include required dependencies and companion files. Check the effective skill sources and report any duplicates or unavailable capabilities.
+Download and extract ankyr-harness-<tag>.tar.gz for that release. If the asset is unavailable, use the tagged source archive and its README. For individual skills, preview and run the skills installer with the selected targets. For full plugins, follow each target's native installation steps and include required dependencies and companion files. Check the effective skill sources and report any duplicates or unavailable capabilities.
 ```
 
 ## Install in Cursor
