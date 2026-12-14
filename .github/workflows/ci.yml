@@ -31,6 +31,21 @@ jobs:
       - name: Sync dev dependencies
         run: uv sync --group dev
 
+      - name: Check committed provider files
+        id: generated-drift
+        continue-on-error: true
+        run: ./ankyr build --check
+
+      - name: Generate provider files and coverage
+        run: ./ankyr build --prune --report "$RUNNER_TEMP/ankyr-coverage.json"
+
+      - name: Upload provider coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ankyr-provider-coverage
+          path: ${{ runner.temp }}/ankyr-coverage.json
+
       - name: Dependency audit
         run: uv audit --frozen
 
@@ -69,6 +84,12 @@ jobs:
 
       - name: Build plugin catalog
         run: uv run python scripts/build_catalog.py --out site
+
+      - name: Require committed provider files during migration
+        if: always() && steps.generated-drift.outcome == 'failure'
+        run: |
+          echo "::error::Regenerate and commit provider files until promotion can publish them."
+          exit 1
 
   actionlint:
     name: Workflow lint

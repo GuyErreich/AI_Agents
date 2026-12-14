@@ -533,7 +533,7 @@ def _opencode_hook_entry(neutral: str, handler: HookHandler) -> JsonObject:
     }
 
 
-_OPENCODE_WIRED_EVENTS = (
+OPENCODE_WIRED_EVENTS = (
     "beforeShellExecution",
     "afterFileEdit",
     "afterShellExecution",
@@ -544,9 +544,7 @@ def opencode_missing_skill_hooks(skill_md: Path) -> tuple[str, ...]:
     """Return required events that OpenCode's adapter cannot enforce."""
     fields, _ = split_frontmatter(skill_md.read_text(encoding="utf-8"), skill_md)
     return tuple(
-        sorted(
-            required_skill_hooks(fields, skill_md).difference(_OPENCODE_WIRED_EVENTS)
-        )
+        sorted(required_skill_hooks(fields, skill_md).difference(OPENCODE_WIRED_EVENTS))
     )
 
 
@@ -772,7 +770,7 @@ def opencode_entry(plugin: Plugin) -> str:
         skill_id = record["id"]
         required = record["requiredHooks"]
         assert isinstance(skill_id, str) and isinstance(required, list)
-        missing = [event for event in required if event not in _OPENCODE_WIRED_EVENTS]
+        missing = [event for event in required if event not in OPENCODE_WIRED_EVENTS]
         if missing:
             unavailable[skill_id] = missing
             continue
@@ -786,7 +784,7 @@ def opencode_entry(plugin: Plugin) -> str:
         for neutral, handlers in plugin.hooks.events.items():
             for handler in handlers:
                 entry = _opencode_hook_entry(neutral, handler)
-                if neutral in _OPENCODE_WIRED_EVENTS:
+                if neutral in OPENCODE_WIRED_EVENTS:
                     hooks.append(entry)
                 else:
                     unwired.append(f"- `{neutral}` ({entry['script']})")
@@ -812,37 +810,61 @@ def opencode_entry(plugin: Plugin) -> str:
     return rendered.rstrip() + "\n"
 
 
-def opencode_files(plugin: Plugin, version: str) -> dict[str, str]:
-    """Return ``{path under the package root: file text}`` for one plugin.
+def opencode_files(plugin: Plugin, version: str) -> dict[str, str | Path]:
+    """Return generated text and paths to byte-for-byte package resources.
 
     The package bundles the canonical skill trees (minus generated Codex
     metadata), the hook scripts beside ``run-python.sh``, and the same
     always-on instruction bundle Codex uses, so the installed package
     resolves every resource from its own root.
     """
-    files: dict[str, str] = {
+    files: dict[str, str | Path] = {
         "package.json": dump_json(opencode_package_json(plugin, version)),
         "index.ts": opencode_entry(plugin),
     }
     instructions = codex_instructions(plugin)
     if instructions is not None:
         files["instructions.md"] = instructions
+    files.update(scoped_rule_guides(plugin))
     skills_dir = plugin.root / "skills"
     if skills_dir.is_dir():
-        generated = set(codex_skill_metadata(plugin))
         for path in sorted(skills_dir.rglob("*")):
+            if path.is_symlink():
+                raise ModelError(f"{path}: bundled resources cannot be symlinks")
             if not path.is_file():
                 continue
             rel = path.relative_to(plugin.root).as_posix()
-            if rel in generated:
+            if path.match("skills/*/agents/openai.yaml"):
                 continue
-            files[rel] = path.read_text(encoding="utf-8")
+            if not path.resolve().is_relative_to(plugin.root.resolve()):
+                raise ModelError(
+                    f"{path}: bundled resources must stay inside the plugin"
+                )
+            files[rel] = path
     if plugin.has_hooks:
         hooks_dir = plugin.root / "hooks"
         for path in sorted(hooks_dir.iterdir()):
             if path.is_file() and path.suffix in {".py", ".sh"}:
-                files[f"hooks/{path.name}"] = path.read_text(encoding="utf-8")
+                if (
+                    not path.resolve().is_relative_to(plugin.root.resolve())
+                    or path.is_symlink()
+                ):
+                    raise ModelError(
+                        f"{path}: bundled hooks must stay inside the plugin"
+                    )
+                files[f"hooks/{path.name}"] = path
     return files
+
+
+def scoped_rule_guides(plugin: Plugin) -> dict[str, str]:
+    """Package individually selectable rules for providers without file triggers."""
+    guides: dict[str, str] = {}
+    for rule in plugin.rules:
+        if rule.always_apply:
+            continue
+        path = Path(rule.rel).with_suffix(".md").as_posix()
+        guides[f"rules/{path}"] = _claude_rule_frontmatter(rule) + rule.body
+    return guides
 
 
 def codex_instructions(plugin: Plugin) -> str | None:

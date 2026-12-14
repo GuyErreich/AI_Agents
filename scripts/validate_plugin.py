@@ -1060,7 +1060,8 @@ def check_generated_drift(errors: list[str]) -> None:
     except ModelError as exc:
         errors.append(f"neutral tree: {exc}")
         return
-    for path in build_harness.check_outputs(outputs):
+    drifted = build_harness.check_outputs(outputs)
+    for path in drifted + build_harness.stale_outputs(outputs):
         errors.append(
             f"{_rel(path)}: generated file is stale; run "
             "`uv run python scripts/build_harness.py`"

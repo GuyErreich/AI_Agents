@@ -816,13 +816,13 @@ def test_opencode_files_bundles_skills_hooks_and_instructions(
 
     rendered = opencode_files(plugin, "1.2.3")
 
-    assert json.loads(rendered["package.json"])["name"] == "opencode-demo"
+    assert json.loads(str(rendered["package.json"]))["name"] == "opencode-demo"
     assert "index.ts" in rendered
-    assert "# Always" in rendered["instructions.md"]
+    assert "# Always" in str(rendered["instructions.md"])
     assert "skills/demo-skill/SKILL.md" in rendered
     assert "skills/demo-skill/agents/openai.yaml" not in rendered
-    assert rendered["hooks/run-python.sh"] == "#!/bin/sh\n"
-    assert rendered["hooks/guard.py"] == "# guard\n"
+    assert rendered["hooks/run-python.sh"] == plugin_dir / "hooks/run-python.sh"
+    assert rendered["hooks/guard.py"] == plugin_dir / "hooks/guard.py"
     assert "hooks/hooks.yaml" not in rendered
 
 
@@ -853,3 +853,75 @@ def test_opencode_filters_only_workflows_with_unsupported_hook_requirements() ->
     assert '"id": "ankyr-reviewer"' in output
     assert '"ankyr-ci-pr-review-loop": [' in output
     assert 'event.action === "skill"' in output
+
+
+def test_binary_resources_modes_and_renamed_skill_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = write_plugin(tmp_path)
+    write_marketplace(tmp_path)
+    monkeypatch.setattr(build_harness, "REPO_ROOT", tmp_path)
+    skill = plugin / "skills/demo-skill"
+    resource = skill / "asset.bin"
+    resource.write_bytes(b"\x00\xff")
+    resource.chmod(0o755)
+    package = tmp_path / "dist/opencode/demo"
+
+    def render() -> dict[Path, build_harness.Output]:
+        return build_harness.build_outputs(
+            load_marketplace(tmp_path), "1.0.0", "opencode"
+        )
+
+    outputs = render()
+    build_harness.write_outputs(outputs)
+    installed = package / "skills/demo-skill/asset.bin"
+    assert installed.read_bytes() == b"\x00\xff"
+    assert installed.stat().st_mode & 0o111
+    assert build_harness.write_outputs(outputs) == []
+    skill.rename(skill.with_name("renamed"))
+    stale = build_harness.stale_outputs(render(), "opencode")
+    assert installed in stale
+    assert not any(path.is_relative_to(plugin) for path in stale)
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.0.0"\n')
+    assert build_harness.main(["--provider", "opencode", "--check"]) == 1
+    assert build_harness.main(["--provider", "opencode", "--prune"]) == 0
+    assert build_harness.main(["--provider", "opencode", "--check"]) == 0
+    assert not installed.exists()
+    assert (package / "skills/renamed/asset.bin").read_bytes() == b"\x00\xff"
+
+
+def test_coverage_accounts_for_every_provider() -> None:
+    from harness.coverage import report_coverage
+
+    marketplace = load_marketplace(REPO_ROOT)
+    outputs = build_harness.build_outputs(marketplace, "1.0.0", "all")
+    report = report_coverage(
+        REPO_ROOT, marketplace, "1.0.0", build_harness.PROVIDERS, outputs
+    )
+    items = report["items"]
+    assert isinstance(items, list)
+    assert all(
+        isinstance(item, dict)
+        and set(item["providers"]) == set(build_harness.PROVIDERS)
+        for item in items
+    )
+    review = next(item for item in items if item["id"] == "ankyr-ci-pr-review-loop")
+    assert review["providers"]["opencode"]["status"] == "unavailable"
+    output = next(path for path in outputs if path.name == "pr-reviewer.toml")
+    del outputs[output]
+    with pytest.raises(ModelError, match="Codex|codex delivery is missing"):
+        report_coverage(
+            REPO_ROOT, marketplace, "1.0.0", build_harness.PROVIDERS, outputs
+        )
+
+
+def test_coverage_detects_missing_opencode_registration() -> None:
+    from harness.coverage import report_coverage
+
+    marketplace = load_marketplace(REPO_ROOT)
+    outputs = build_harness.build_outputs(marketplace, "1.0.0", "opencode")
+    path = REPO_ROOT / "dist/opencode/ankyr-web/index.ts"
+    assert isinstance(outputs[path], str)
+    outputs[path] = outputs[path].replace('"id": "ankyr-react"', '"id": "omitted"')
+    with pytest.raises(ModelError, match="incorrect OpenCode skill registration"):
+        report_coverage(REPO_ROOT, marketplace, "1.0.0", ("opencode",), outputs)

@@ -94,7 +94,7 @@ runs:
           ASSET_ARG+=("$ASSET")
         fi
 
-        gh release create "$TAG" \
+        gh release create "$TAG" --verify-tag \
           "${NOTES_ARG[@]}" \
           "${ASSET_ARG[@]}" \
           --prerelease="$PRERELEASE" \

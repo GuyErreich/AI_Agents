@@ -185,6 +185,18 @@ The package registers its supported skills and subagents through the v2 plugin A
 
 The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The review package omits the skill and denies attempts to load it from an older standalone install. The doctor reports the path of any such copy that remains discoverable. Local review remains available. The generated `index.ts` also lists the unavailable session-stop hook. Once the packages are published to npm, OpenCode's package installer can consume them as `opencode-<plugin>`.
 
+## Provider coverage
+
+Run `./ankyr build --report /tmp/ankyr-coverage.json` to see how each source
+skill, rule, subagent, hook, and skill resource reaches every provider. Use
+`./ankyr build --prune` after a rename or deletion to clear old files from
+reserved generated paths. Review source edits and resulting generated files
+together while promotion still consumes checked-in outputs.
+
+Codex bundles rules without a native file trigger as optional guides under
+`dist/codex/<plugin>/rules/`. OpenCode packages these under `rules/`. Consult
+the guide when its file patterns match the task.
+
 ## Release channels
 
 | Channel | Branch | Tags | Purpose |
