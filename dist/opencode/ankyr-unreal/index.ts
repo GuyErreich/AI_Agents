@@ -3,49 +3,58 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = []
 const SKILLS = [
   {
     "id": "ankyr-unreal",
     "name": "ankyr-unreal",
     "description": "Unreal Engine 5 C++ — Epic naming, UObject/GC, reflection, Tick discipline, authority, Blueprint boundary, modules, and content VCS. Use when writing or reviewing Source/, .Build.cs, .uproject, or UE gameplay code.",
-    "content": "\n# Unreal Engine 5\n\nUE5-specific patterns layered on the C++ and engineering foundations. Engine APIs win over STL defaults — see the divergence table.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Prefer `ankyr-cpp` if installed for portable C++ rules; where this table conflicts with `ankyr-cpp` (containers, strings, ownership, logging, asserts, exceptions), follow this skill. Add UE-specific rules only.\n\n## UE vs standard C++\n\n| Concern | Standard C++ (`ankyr-cpp`) | Unreal |\n|---|---|---|\n| Containers | `std::vector` / `std::unordered_map` | `TArray` / `TMap` |\n| Strings | `std::string` | `FString` (mutable), `FName` (interned id), `FText` (display/loc) |\n| Ownership (non-UObject) | `unique_ptr` / `shared_ptr` | `TUniquePtr` / `TSharedPtr` / `TWeakPtr` |\n| Ownership (UObject) | n/a | GC via `UPROPERTY` / `TObjectPtr`; not `unique_ptr` |\n| Logging | project logger; no `std::cout` | `UE_LOG` |\n| Asserts | `assert` | `check` / `ensure` / `verify` |\n| Errors | status type / exceptions | no exceptions; return codes and `check` |\n\n## Core rules\n\n- **Epic naming.** Type prefixes `F` (struct), `U` (UObject), `A` (Actor), `E` (enum), `I` (interface), `T` (template). Bool members use a `b` prefix (`bIsActive`). PascalCase for functions **and** variables — this overrides generic camelCase. A project `AGENT.md` may override.\n- **Reflection.** `UPROPERTY()` on every UObject reference that must survive GC. `TObjectPtr<T>` for UE5 `UPROPERTY` pointers. Always set `Category=`. `UFUNCTION(BlueprintCallable)` only where designers need it. See `references/uobject-and-reflection.md`.\n- **GC safety.** Never cache a raw `UObject*` outside a `UPROPERTY`. `TWeakObjectPtr` for weak refs, `TSoftObjectPtr` for assets (avoid hard-reference load bloat). `IsValid()` before use.\n- **Lifecycle.** Constructors set CDO defaults only — no world access, no gameplay logic. Use `OnConstruction` / `PostInitializeComponents` / `BeginPlay`; release in `EndPlay`. Never assume actor init order. See `references/lifecycle-and-tick.md`.\n- **Tick discipline.** `PrimaryActorTick.bCanEverTick = false` unless the actor must tick. Prefer timers, delegates, and subsystems. No allocations or heavy work per tick. When many entities update together, follow the performance skill's `references/data-layout.md` if installed.\n- **Authority.** `HasAuthority()` before mutating simulated state. `GetLifetimeReplicatedProps` for replicated fields. `_Validate` on server RPCs. Never trust client input — ties to `ankyr-security` if installed. See `references/networking-and-authority.md`.\n- **Blueprint boundary.** C++ owns systems and data; Blueprints compose. Expose a minimal typed API via `BlueprintNativeEvent` / `BlueprintImplementableEvent`. Do not duplicate gameplay-critical logic in BP. See `references/blueprint-and-data.md`.\n- **OOP patterns.** At a second variant of one concern, use a `UInterface` (`I` prefix) and select the implementation in one place. Prefer composition (components, subsystems) over a tall actor inheritance tree. Do not add an interface for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Modules and build.** One module per feature. Public vs Private deps in `*.Build.cs`. No engine-private includes. See `references/modules-and-build.md`.\n- **Content and VCS.** Assets grouped by feature — never loose in `Content/` root. Prefixes `BP_`, `M_`, `T_`, `SK_`. Git LFS for `*.uasset` / `*.umap` / binaries. Never commit `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`. See `references/content-and-vcs.md`.\n- **Authority for APIs.** [Programming with C++ in Unreal Engine](https://dev.epicgames.com/documentation/unreal-engine/programming-with-cplusplus-in-unreal-engine).\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| `UCLASS` / `UPROPERTY` / `TObjectPtr`, GC roots, soft refs | `references/uobject-and-reflection.md` |\n| CDO vs BeginPlay, EndPlay, Tick vs timers | `references/lifecycle-and-tick.md` |\n| Blueprint exposure, data assets, C++/BP split | `references/blueprint-and-data.md` |\n| Replication, RPCs, `_Validate`, client trust | `references/networking-and-authority.md` |\n| Modules, Public/Private, `*.Build.cs` | `references/modules-and-build.md` |\n| Feature folders, asset prefixes, LFS, generated dirs | `references/content-and-vcs.md` |\n\nLoad a reference only when the matching decision arises.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Build** the editor target (or the project's listed UE target) after C++ or `*.Build.cs` changes.\n- **Live Coding / Hot Reload** is not a substitute for a clean compile.\n- Follow `ankyr-cpp` Validation for tidy/format/sanitizers when the project enables them on game modules and that plugin is installed.\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# Unreal Engine 5\n\nUE5-specific patterns layered on the C++ and engineering foundations. Engine APIs win over STL defaults — see the divergence table.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Prefer `ankyr-cpp` if installed for portable C++ rules; where this table conflicts with `ankyr-cpp` (containers, strings, ownership, logging, asserts, exceptions), follow this skill. Add UE-specific rules only.\n\n## UE vs standard C++\n\n| Concern | Standard C++ (`ankyr-cpp`) | Unreal |\n|---|---|---|\n| Containers | `std::vector` / `std::unordered_map` | `TArray` / `TMap` |\n| Strings | `std::string` | `FString` (mutable), `FName` (interned id), `FText` (display/loc) |\n| Ownership (non-UObject) | `unique_ptr` / `shared_ptr` | `TUniquePtr` / `TSharedPtr` / `TWeakPtr` |\n| Ownership (UObject) | n/a | GC via `UPROPERTY` / `TObjectPtr`; not `unique_ptr` |\n| Logging | project logger; no `std::cout` | `UE_LOG` |\n| Asserts | `assert` | `check` / `ensure` / `verify` |\n| Errors | status type / exceptions | no exceptions; return codes and `check` |\n\n## Core rules\n\n- **Epic naming.** Type prefixes `F` (struct), `U` (UObject), `A` (Actor), `E` (enum), `I` (interface), `T` (template). Bool members use a `b` prefix (`bIsActive`). PascalCase for functions **and** variables — this overrides generic camelCase. A project `AGENT.md` may override.\n- **Reflection.** `UPROPERTY()` on every UObject reference that must survive GC. `TObjectPtr<T>` for UE5 `UPROPERTY` pointers. Always set `Category=`. `UFUNCTION(BlueprintCallable)` only where designers need it. See `references/uobject-and-reflection.md`.\n- **GC safety.** Never cache a raw `UObject*` outside a `UPROPERTY`. `TWeakObjectPtr` for weak refs, `TSoftObjectPtr` for assets (avoid hard-reference load bloat). `IsValid()` before use.\n- **Lifecycle.** Constructors set CDO defaults only — no world access, no gameplay logic. Use `OnConstruction` / `PostInitializeComponents` / `BeginPlay`; release in `EndPlay`. Never assume actor init order. See `references/lifecycle-and-tick.md`.\n- **Tick discipline.** `PrimaryActorTick.bCanEverTick = false` unless the actor must tick. Prefer timers, delegates, and subsystems. No allocations or heavy work per tick. When many entities update together, follow the performance skill's `references/data-layout.md` if installed.\n- **Authority.** `HasAuthority()` before mutating simulated state. `GetLifetimeReplicatedProps` for replicated fields. `_Validate` on server RPCs. Never trust client input — ties to `ankyr-security` if installed. See `references/networking-and-authority.md`.\n- **Blueprint boundary.** C++ owns systems and data; Blueprints compose. Expose a minimal typed API via `BlueprintNativeEvent` / `BlueprintImplementableEvent`. Do not duplicate gameplay-critical logic in BP. See `references/blueprint-and-data.md`.\n- **OOP patterns.** At a second variant of one concern, use a `UInterface` (`I` prefix) and select the implementation in one place. Prefer composition (components, subsystems) over a tall actor inheritance tree. Do not add an interface for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Modules and build.** One module per feature. Public vs Private deps in `*.Build.cs`. No engine-private includes. See `references/modules-and-build.md`.\n- **Content and VCS.** Assets grouped by feature — never loose in `Content/` root. Prefixes `BP_`, `M_`, `T_`, `SK_`. Git LFS for `*.uasset` / `*.umap` / binaries. Never commit `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`. See `references/content-and-vcs.md`.\n- **Authority for APIs.** [Programming with C++ in Unreal Engine](https://dev.epicgames.com/documentation/unreal-engine/programming-with-cplusplus-in-unreal-engine).\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| `UCLASS` / `UPROPERTY` / `TObjectPtr`, GC roots, soft refs | `references/uobject-and-reflection.md` |\n| CDO vs BeginPlay, EndPlay, Tick vs timers | `references/lifecycle-and-tick.md` |\n| Blueprint exposure, data assets, C++/BP split | `references/blueprint-and-data.md` |\n| Replication, RPCs, `_Validate`, client trust | `references/networking-and-authority.md` |\n| Modules, Public/Private, `*.Build.cs` | `references/modules-and-build.md` |\n| Feature folders, asset prefixes, LFS, generated dirs | `references/content-and-vcs.md` |\n\nLoad a reference only when the matching decision arises.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Build** the editor target (or the project's listed UE target) after C++ or `*.Build.cs` changes.\n- **Live Coding / Hot Reload** is not a substitute for a clean compile.\n- Follow `ankyr-cpp` Validation for tidy/format/sanitizers when the project enables them on game modules and that plugin is installed.\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -80,8 +89,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -99,20 +111,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -120,48 +131,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })

@@ -3,49 +3,58 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = []
 const SKILLS = [
   {
     "id": "ankyr-nodejs",
     "name": "ankyr-nodejs",
     "description": "TypeScript and JavaScript syntax, typing, and tooling discipline — no any, no suppression, async/await, lint hygiene. Use when writing or reviewing .ts/.tsx/.js files.",
-    "content": "\n# Node.js / TypeScript\n\nConcrete language-level rules for TypeScript and JavaScript. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Never use `any`.** Use a specific type or a named interface. If none exists, define one.\n- **Never use `@ts-nocheck` or per-line suppression to silence errors.** Fix the underlying type issue.\n- **Prefer canonical and official types.** Use a library's exported types and `@types/*` packages over hand-rolled approximations or `ReturnType<typeof ...>` workarounds. Define a named project alias only when a stable domain name helps.\n- **Async/await only — never `.then()/.catch()` chains.** See `references/async-await.md`.\n- **No empty `catch (e) {}`.** Use `catch {}` (no binding) for intentional suppression, or log and re-throw. See `references/lint-hygiene.md`.\n- **No unused variables.** Prefix intentionally unused with `_` or remove. Remove unused imports.\n- **Complete hook/effect dependency arrays** where the framework requires them.\n- **Console discipline.** Only `console.error`/`console.warn` for unrecoverable or expected-degradation cases; never `console.log/debug/info` in shipped code. Log `e instanceof Error ? e.message : String(e)`, never the raw error object.\n- **OOP patterns.** At a second variant of one concern, use a named `interface` (or a function type) and select the implementation in one place. Do not add an interface for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| No-`any` patterns, typed refs, vendor API extension, timer-handle typing, type packages | `references/typescript.md` |\n| Promise chains → async/await conversions, `useEffect` async patterns | `references/async-await.md` |\n| Empty catch, unused vars, fast-refresh exports, console rules, ESLint conventions | `references/lint-hygiene.md` |\n| npm scripts, lint/audit cadence, lockfile changes | `references/npm-tooling.md` |\n| Runner-less Node/Deno test scripts, shared JSON cases, exit-code contract | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Lint** after JS/TS changes.\n- **Build** when types or the build surface were touched.\n- **Audit** when `package.json` / lockfile changed, and when Validate includes audit at milestones.\n\nLoad `references/npm-tooling.md` for npm script and audit discipline.\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# Node.js / TypeScript\n\nConcrete language-level rules for TypeScript and JavaScript. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Never use `any`.** Use a specific type or a named interface. If none exists, define one.\n- **Never use `@ts-nocheck` or per-line suppression to silence errors.** Fix the underlying type issue.\n- **Prefer canonical and official types.** Use a library's exported types and `@types/*` packages over hand-rolled approximations or `ReturnType<typeof ...>` workarounds. Define a named project alias only when a stable domain name helps.\n- **Async/await only — never `.then()/.catch()` chains.** See `references/async-await.md`.\n- **No empty `catch (e) {}`.** Use `catch {}` (no binding) for intentional suppression, or log and re-throw. See `references/lint-hygiene.md`.\n- **No unused variables.** Prefix intentionally unused with `_` or remove. Remove unused imports.\n- **Complete hook/effect dependency arrays** where the framework requires them.\n- **Console discipline.** Only `console.error`/`console.warn` for unrecoverable or expected-degradation cases; never `console.log/debug/info` in shipped code. Log `e instanceof Error ? e.message : String(e)`, never the raw error object.\n- **OOP patterns.** At a second variant of one concern, use a named `interface` (or a function type) and select the implementation in one place. Do not add an interface for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| No-`any` patterns, typed refs, vendor API extension, timer-handle typing, type packages | `references/typescript.md` |\n| Promise chains → async/await conversions, `useEffect` async patterns | `references/async-await.md` |\n| Empty catch, unused vars, fast-refresh exports, console rules, ESLint conventions | `references/lint-hygiene.md` |\n| npm scripts, lint/audit cadence, lockfile changes | `references/npm-tooling.md` |\n| Runner-less Node/Deno test scripts, shared JSON cases, exit-code contract | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Lint** after JS/TS changes.\n- **Build** when types or the build surface were touched.\n- **Audit** when `package.json` / lockfile changed, and when Validate includes audit at milestones.\n\nLoad `references/npm-tooling.md` for npm script and audit discipline.\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -80,8 +89,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -99,20 +111,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -120,48 +131,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })

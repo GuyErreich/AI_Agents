@@ -2,9 +2,15 @@
 name: ankyr-ci-pr-review-loop
 description: Autonomous PR review-fix loop — alternates a fresh reviewer subagent and a pr-resolver fixer subagent on the branch's open PR until findings reach zero, within a round and cost budget, escalating only when a real design/policy call is required.
 disable-model-invocation: true
+metadata:
+  ankyr/required-hooks: subagentStart,subagentStop
 ---
 
 # CI — PR Review Loop
+
+Before starting, confirm the active provider delivers Ankyr Review’s subagent start
+and stop hooks. If either event is unavailable, stop before initializing review-loop
+state or launching a reviewer or fixer. Offer the single-pass `ankyr-reviewer` workflow.
 
 Self-hosted Bugbot replacement. Default cycle: **full review → fixer → delta review → … → confirm clean**. Reuses `reviewer` and `pr-resolver`; this skill orchestrates, budgets, and reports.
 

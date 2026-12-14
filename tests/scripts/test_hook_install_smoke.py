@@ -48,3 +48,21 @@ def test_hide_bins_shadows_names(tmp_path: Path) -> None:
     assert str(tmp_path / "hidden-bin") in path
     stub = tmp_path / "hidden-bin" / "uv"
     assert stub.is_file()
+
+
+def test_load_hook_commands_uses_cursor_manifest(tmp_path: Path) -> None:
+    manifest = tmp_path / ".cursor-plugin" / "plugin.json"
+    manifest.parent.mkdir()
+    manifest.write_text('{"hooks":"./hooks/cursor.json"}')
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    (hooks / "hooks.json").write_text(
+        '{"hooks":{"PreToolUse":[{"hooks":[{"command":"claude.sh"}]}]}}'
+    )
+    (hooks / "cursor.json").write_text(
+        '{"hooks":{"beforeShellExecution":[{"command":"bash guard.sh"}]}}'
+    )
+
+    assert smoke._load_hook_commands(tmp_path) == [
+        ("beforeShellExecution", "bash guard.sh")
+    ]

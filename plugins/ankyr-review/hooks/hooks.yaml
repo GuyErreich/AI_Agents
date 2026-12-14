@@ -6,6 +6,7 @@ hooks:
   subagentStart:
   - command: bash ./hooks/run-python.sh review_loop_budget.py
     matcher: pr-reviewer|pr-fixer
+    failClosed: true
   subagentStop:
   - command: bash ./hooks/run-python.sh review_loop_round.py
     matcher: pr-reviewer|pr-fixer

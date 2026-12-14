@@ -3,49 +3,58 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = []
 const SKILLS = [
   {
     "id": "ankyr-cpp",
     "name": "ankyr-cpp",
     "description": "C++20 syntax, ownership, diagnostics, and tooling discipline — honest types, RAII, no UB shortcuts, fail-fast errors, clang-tidy/CMake. Use when writing or reviewing .h/.hpp/.cc/.cpp files.",
-    "content": "\n# C++\n\nConcrete language-level rules for C++20. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Honest types at boundaries.** No `void*`, C-style casts, or `auto` that hides a design problem. Prefer `std::span`, `std::string_view`, `enum class`, and named structs over bare `int`/`bool` parameters. See `references/types-and-ownership.md`.\n- **Never silence diagnostics.** Build with `-Wall -Wextra -Wpedantic -Werror` (MSVC `/W4 /WX`). Do not `#pragma warning(disable)` or `// NOLINT` a real bug — fix the cause.\n- **RAII; no raw `new`/`delete`.** `unique_ptr` by default, `shared_ptr` only for shared ownership, `weak_ptr` to break cycles. Rule of zero; otherwise rule of five.\n- **Explicit ownership at the API.** Value for sink, `const&` for read, `&&` for move-sink. A raw pointer or reference is non-owning. Never return an owning raw pointer.\n- **`const` / `constexpr` by default.** `noexcept` only when it is true. `[[nodiscard]]` on anything that returns a value or status.\n- **No UB shortcuts.** `std::bit_cast` / `memcpy` over type-punning `reinterpret_cast`; `.at()` / `std::span` over unchecked indexing; never bind `string_view` or a reference to a temporary.\n- **Fail fast, explicit errors.** A named status/result type at API boundaries (`std::expected` when the project is C++23+; otherwise `tl::expected` or an equivalent). Exceptions for exceptional failures only. No empty `catch (...) {}`, no ignored return codes. See `references/errors-and-diagnostics.md`.\n- **No unused variables.** `[[maybe_unused]]` or delete.\n- **Logging discipline.** No `printf` / `std::cout` / `std::cerr` debug output in shipped code. Use the project's logger; log a safe string, never secrets or raw exception objects.\n- **Header hygiene.** `#pragma once`, include-what-you-use, no `using namespace` at header scope. See `references/headers-and-includes.md`.\n- **Modern idioms.** `std::ranges` / algorithms over hand-rolled loops, structured bindings, `std::format` over stream chains, `constexpr` / templates over macros.\n- **OOP patterns.** At a second variant of one concern, use a pure-virtual base or a concept and select the implementation in one place. Prefer composition over an inheritance tree. Do not add a base for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n- **Concurrency.** Guard shared mutable state. Every `std::atomic` memory order needs an explicit rationale.\n- **Authority for semantics.** [cppreference](https://cppreference.com/) for language and library behavior; [Microsoft C++ docs](https://learn.microsoft.com/en-us/cpp/?view=msvc-170) for MSVC pragmas, intrinsics, and warning codes. [DevDocs C++](https://devdocs.io/cpp/) is a convenient offline-friendly index of the same material.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Honest types, smart-pointer choice, rule of zero/five, span/string_view lifetimes | `references/types-and-ownership.md` |\n| Status types vs exceptions, `assert` vs runtime check, `noexcept`, no silent catch | `references/errors-and-diagnostics.md` |\n| IWYU, forward declarations, ODR, `#pragma once`, modules | `references/headers-and-includes.md` |\n| CMake, clang-format / clang-tidy, warning set, sanitizers, vcpkg/Conan | `references/tooling.md` |\n| GoogleTest / Catch2, fixtures, sanitizer-enabled test runs | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Build** with warnings-as-errors after C++ changes.\n- **Lint / tidy** when Validate includes `clang-tidy` (or the project's equivalent).\n- **Format** when Validate includes `clang-format` (or the project's equivalent).\n- **Tests** when behavior or fixtures changed — under ASan/UBSan when the project enables them.\n- **Audit** when the dependency manifest or lockfile changed, and when Validate includes audit at milestones.\n\nLoad `references/tooling.md` for CMake, tidy, sanitizer, and package-manager discipline.\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# C++\n\nConcrete language-level rules for C++20. This is the *how* for the typing and quality intent defined in `engineering`.\n\n## Foundation\n\nResolve standards in this order: the `AGENT.md` chain (leaf → root), then project rules, then project skills, then this plugin's matching skill if installed. The first source that speaks wins. Consent, review-gate, and security floors always apply. Add language-specific rules only.\n\n## Core rules\n\n- **Honest types at boundaries.** No `void*`, C-style casts, or `auto` that hides a design problem. Prefer `std::span`, `std::string_view`, `enum class`, and named structs over bare `int`/`bool` parameters. See `references/types-and-ownership.md`.\n- **Never silence diagnostics.** Build with `-Wall -Wextra -Wpedantic -Werror` (MSVC `/W4 /WX`). Do not `#pragma warning(disable)` or `// NOLINT` a real bug — fix the cause.\n- **RAII; no raw `new`/`delete`.** `unique_ptr` by default, `shared_ptr` only for shared ownership, `weak_ptr` to break cycles. Rule of zero; otherwise rule of five.\n- **Explicit ownership at the API.** Value for sink, `const&` for read, `&&` for move-sink. A raw pointer or reference is non-owning. Never return an owning raw pointer.\n- **`const` / `constexpr` by default.** `noexcept` only when it is true. `[[nodiscard]]` on anything that returns a value or status.\n- **No UB shortcuts.** `std::bit_cast` / `memcpy` over type-punning `reinterpret_cast`; `.at()` / `std::span` over unchecked indexing; never bind `string_view` or a reference to a temporary.\n- **Fail fast, explicit errors.** A named status/result type at API boundaries (`std::expected` when the project is C++23+; otherwise `tl::expected` or an equivalent). Exceptions for exceptional failures only. No empty `catch (...) {}`, no ignored return codes. See `references/errors-and-diagnostics.md`.\n- **No unused variables.** `[[maybe_unused]]` or delete.\n- **Logging discipline.** No `printf` / `std::cout` / `std::cerr` debug output in shipped code. Use the project's logger; log a safe string, never secrets or raw exception objects.\n- **Header hygiene.** `#pragma once`, include-what-you-use, no `using namespace` at header scope. See `references/headers-and-includes.md`.\n- **Modern idioms.** `std::ranges` / algorithms over hand-rolled loops, structured bindings, `std::format` over stream chains, `constexpr` / templates over macros.\n- **OOP patterns.** At a second variant of one concern, use a pure-virtual base or a concept and select the implementation in one place. Prefer composition over an inheritance tree. Do not add a base for a single implementation. What each pattern means, including function versus object and the Expression Problem, is the engineering skill's `references/oop-and-patterns.md` if that skill is installed.\n- **Hot-loop layout.** When a loop streams one field across many elements, follow the performance skill's `references/data-layout.md` if installed.\n- **Concurrency.** Guard shared mutable state. Every `std::atomic` memory order needs an explicit rationale.\n- **Authority for semantics.** [cppreference](https://cppreference.com/) for language and library behavior; [Microsoft C++ docs](https://learn.microsoft.com/en-us/cpp/?view=msvc-170) for MSVC pragmas, intrinsics, and warning codes. [DevDocs C++](https://devdocs.io/cpp/) is a convenient offline-friendly index of the same material.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Honest types, smart-pointer choice, rule of zero/five, span/string_view lifetimes | `references/types-and-ownership.md` |\n| Status types vs exceptions, `assert` vs runtime check, `noexcept`, no silent catch | `references/errors-and-diagnostics.md` |\n| IWYU, forward declarations, ODR, `#pragma once`, modules | `references/headers-and-includes.md` |\n| CMake, clang-format / clang-tidy, warning set, sanitizers, vcpkg/Conan | `references/tooling.md` |\n| GoogleTest / Catch2, fixtures, sanitizer-enabled test runs | `references/testing.md` |\n\nLoad a reference only when a rule above surfaces an issue you need patterns for. Do not preload.\n\n## Validation\n\nBefore considering work complete, run the project's **Validate** commands from the repository `AGENT.md` and require zero errors.\n\n- **Build** with warnings-as-errors after C++ changes.\n- **Lint / tidy** when Validate includes `clang-tidy` (or the project's equivalent).\n- **Format** when Validate includes `clang-format` (or the project's equivalent).\n- **Tests** when behavior or fixtures changed — under ASan/UBSan when the project enables them.\n- **Audit** when the dependency manifest or lockfile changed, and when Validate includes audit at milestones.\n\nLoad `references/tooling.md` for CMake, tidy, sanitizer, and package-manager discipline.\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -80,8 +89,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -99,20 +111,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -120,48 +131,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })

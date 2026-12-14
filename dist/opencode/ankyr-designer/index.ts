@@ -3,8 +3,10 @@
 // listed at the end of this file and are not wired yet.
 import { Plugin, Skill } from "@opencode/plugin"
 import { spawn } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const ROOT = new URL(".", import.meta.url).pathname
+const ROOT = fileURLToPath(new URL(".", import.meta.url))
 const AGENTS = [
   {
     "id": "designer",
@@ -17,41 +19,48 @@ const SKILLS = [
     "id": "ankyr-designer",
     "name": "ankyr-designer",
     "description": "UI/UX design planning — user job, approach graph, one primary action, a reason for every placement, a concrete builder palette, and literal screen pictures with 1:1 reference fidelity. Load at the start of any Plan or Agent task that designs, builds, or changes a screen, page, dialog, user flow, layout, hierarchy, button or call to action, or empty/error/loading state — before writing plan steps or layout code. Skip only for copy-only, token-only, or layout-neutral bug fixes.",
-    "content": "\n# Designer\n\nPlans screens the way a designer works: what the person came to finish, how they\napproach the surface, which control is primary, why each placement exists, which\ncolors the builder must use, and a literal picture of the result. Implementation\nstructure and feel belong to `ankyr-ui` and `ankyr-ux` after the brief is\naccepted.\n\n## Foundation\n\nResolve standards project-first (`AGENT.md` chain, project rules, project skills,\nthen this plugin if installed). Preferred companions if installed: `ankyr-ui` for\nstructure/reuse/a11y and `ankyr-ux` for press/motion/overlays — load them only\n**after** the design brief is accepted, never as a substitute for this process.\n\n## When to run\n\nRun at the **start** of the task in both Plan and Agent mode — before plan steps\nthat touch UI and before the first layout edit. In a plan, the Design step comes\nright after any worktree Setup step and before every implementation step.\n\n| Situation | Action |\n|---|---|\n| New or changed screen, page, dialog, flow, layout, hierarchy, call to action, or state | Full brief (Process below) |\n| Brief already accepted, or the user asked only to implement a settled layout | Skip to **Handoff** |\n| Copy-only, token-only, or bug fix that does not move layout or the primary action | Skip the brief; state the one-line reason |\n\nWhen the host delegates to subagents, the `designer` agent can produce the brief;\nthe parent agent still owns implementation after acceptance.\n\n## Process (fixed order)\n\n1. **Job** — one sentence: what the person came to finish.\n2. **Approach** — their path: scan → recognize → decide → act → confirm (person\n   flow, not a component tree).\n3. **One primary action** — the control they came for is obvious; everything else\n   is quieter and farther from where the eye finishes and the hand lands.\n4. **Reason** — each placement, label, and size gets a sentence.\n5. **Palette** — role → value mappings (reuse project tokens; mark `new` only when\n   none fit). Exact colors live here; pictures render in this palette.\n6. **Picture** — a palette mock of the proposed screen (and before/after when\n   changing an existing screen); include empty/error/pressed when the change is a\n   state. When any picture or reference exists, include the Reference fidelity\n   contract and a detail inventory (see `design-process.md`).\n\nLoad `references/design-process.md` for the full brief template. Load\n`references/user-approach.md` for button and engagement rules. Load\n`references/artifacts.md` before drawing graphs or calling `GenerateImage`. Load\n`references/critique.md` and pass the self-check before handoff.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Brief template, order, handoff | `references/design-process.md` |\n| Approach path, buttons, engagement | `references/user-approach.md` |\n| Mermaid graphs, GenerateImage palette mocks, skip rules | `references/artifacts.md` |\n| Pre-handoff self-check | `references/critique.md` |\n\nLoad a reference only when the matching decision arises. Do not preload.\n\n## Handoff\n\nAfter the brief is accepted (or the user asks to implement):\n\n- Prefer the project's UI skill; if none, load `ankyr-ui` if installed.\n- Prefer the project's UX skill; if none, load `ankyr-ux` if installed.\n- Carry **Palette**, **Reference fidelity**, and the dedicated 1:1 fidelity\n  implementation task into the plan verbatim when pictures or references exist.\n- Do **not** pick animation libraries, invent primitives, or restate press\n  feedback / a11y here — those are ui/ux responsibilities.\n- Do **not** redraw the brief when the design is already accepted; implement.\n\n## Out of scope\n\n- Hooks (judgment, not mechanical gates)\n- Nested critic subagents (critique is in-process via `references/critique.md`)\n- Growth tricks, fake urgency, hidden dismiss, confirm-shaming\n",
-    "explicitOnly": false
+    "explicitOnly": false,
+    "content": "\n# Designer\n\nPlans screens the way a designer works: what the person came to finish, how they\napproach the surface, which control is primary, why each placement exists, which\ncolors the builder must use, and a literal picture of the result. Implementation\nstructure and feel belong to `ankyr-ui` and `ankyr-ux` after the brief is\naccepted.\n\n## Foundation\n\nResolve standards project-first (`AGENT.md` chain, project rules, project skills,\nthen this plugin if installed). Preferred companions if installed: `ankyr-ui` for\nstructure/reuse/a11y and `ankyr-ux` for press/motion/overlays — load them only\n**after** the design brief is accepted, never as a substitute for this process.\n\n## When to run\n\nRun at the **start** of the task in both Plan and Agent mode — before plan steps\nthat touch UI and before the first layout edit. In a plan, the Design step comes\nright after any worktree Setup step and before every implementation step.\n\n| Situation | Action |\n|---|---|\n| New or changed screen, page, dialog, flow, layout, hierarchy, call to action, or state | Full brief (Process below) |\n| Brief already accepted, or the user asked only to implement a settled layout | Skip to **Handoff** |\n| Copy-only, token-only, or bug fix that does not move layout or the primary action | Skip the brief; state the one-line reason |\n\nWhen the host delegates to subagents, the `designer` agent can produce the brief;\nthe parent agent still owns implementation after acceptance.\n\n## Process (fixed order)\n\n1. **Job** — one sentence: what the person came to finish.\n2. **Approach** — their path: scan → recognize → decide → act → confirm (person\n   flow, not a component tree).\n3. **One primary action** — the control they came for is obvious; everything else\n   is quieter and farther from where the eye finishes and the hand lands.\n4. **Reason** — each placement, label, and size gets a sentence.\n5. **Palette** — role → value mappings (reuse project tokens; mark `new` only when\n   none fit). Exact colors live here; pictures render in this palette.\n6. **Picture** — a palette mock of the proposed screen (and before/after when\n   changing an existing screen); include empty/error/pressed when the change is a\n   state. When any picture or reference exists, include the Reference fidelity\n   contract and a detail inventory (see `design-process.md`).\n\nLoad `references/design-process.md` for the full brief template. Load\n`references/user-approach.md` for button and engagement rules. Load\n`references/artifacts.md` before drawing graphs or calling `GenerateImage`. Load\n`references/critique.md` and pass the self-check before handoff.\n\n## When to load references\n\n| Topic | Reference |\n|---|---|\n| Brief template, order, handoff | `references/design-process.md` |\n| Approach path, buttons, engagement | `references/user-approach.md` |\n| Mermaid graphs, GenerateImage palette mocks, skip rules | `references/artifacts.md` |\n| Pre-handoff self-check | `references/critique.md` |\n\nLoad a reference only when the matching decision arises. Do not preload.\n\n## Handoff\n\nAfter the brief is accepted (or the user asks to implement):\n\n- Prefer the project's UI skill; if none, load `ankyr-ui` if installed.\n- Prefer the project's UX skill; if none, load `ankyr-ux` if installed.\n- Carry **Palette**, **Reference fidelity**, and the dedicated 1:1 fidelity\n  implementation task into the plan verbatim when pictures or references exist.\n- Do **not** pick animation libraries, invent primitives, or restate press\n  feedback / a11y here — those are ui/ux responsibilities.\n- Do **not** redraw the brief when the design is already accepted; implement.\n\n## Out of scope\n\n- Hooks (judgment, not mechanical gates)\n- Nested critic subagents (critique is in-process via `references/critique.md`)\n- Growth tricks, fake urgency, hidden dismiss, confirm-shaming\n"
   }
 ]
+const UNAVAILABLE_SKILLS = {}
 const HOOKS = []
 const counts = new Map()
 
 function runHook(script, payload) {
-  return new Promise((resolve) => {
+  return new Promise((done) => {
     const child = spawn("bash", [`${ROOT}hooks/run-python.sh`, script], {
       cwd: payload.cwd,
+      timeout: 15000,
     })
     let stdout = ""
     let stderr = ""
     child.stdout.on("data", (chunk) => (stdout += chunk))
     child.stderr.on("data", (chunk) => (stderr += chunk))
-    child.on("error", (error) => resolve({ code: 1, stdout, stderr: String(error) }))
-    child.on("close", (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
+    child.on("close", (code) => done({ code: code ?? 1, stdout, stderr }))
+    child.stdin.on("error", (error) => done({ code: 1, stdout, stderr: String(error) }))
     child.stdin.end(JSON.stringify(payload))
   })
 }
 
-function blockReason(result) {
-  if (result.code === 2) return result.stderr.trim() || "Blocked by hook"
+function guardDecision(result) {
+  if (result.code !== 0) {
+    return { effect: "deny", message: result.stderr.trim() || "Ankyr guard failed" }
+  }
   try {
     const parsed = JSON.parse(result.stdout)
-    if (parsed.decision === "block") return parsed.reason || "Blocked by hook"
-    const specific = parsed.hookSpecificOutput
-    if (specific && specific.permissionDecision === "deny") {
-      return specific.permissionDecisionReason || "Blocked by hook"
+    if (["allow", "ask", "deny"].includes(parsed.permission)) {
+      return { effect: parsed.permission, message: parsed.user_message }
     }
   } catch {
-    return ""
+    // A missing or malformed decision cannot authorize the call.
   }
-  return ""
+  return { effect: "deny", message: "Ankyr guard returned no valid decision" }
+}
+
+function isShellTool(tool) {
+  return tool === "shell" || tool === "bash"
 }
 
 async function runLimited(hook, payload) {
@@ -86,8 +95,11 @@ export default Plugin.define({
         }
       })
     }
-    if (SKILLS.length) {
+    if (SKILLS.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.skill.transform((editor) => {
+        for (const id of Object.keys(UNAVAILABLE_SKILLS)) {
+          editor.remove(Skill.ID.make(id))
+        }
         for (const skill of SKILLS) {
           editor.add({
             id: Skill.ID.make(skill.id),
@@ -105,20 +117,19 @@ export default Plugin.define({
     const before = HOOKS.filter((hook) => hook.event === "beforeShellExecution")
     if (before.length) {
       await ctx.tool.hook("execute.before", async (event) => {
-        if (event.tool !== "bash") return
+        if (!isShellTool(event.tool)) return
         const command = String(event.input?.command || "")
         for (const hook of before) {
           if (!matches(hook, command)) continue
           const result = await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            cwd: resolve(ctx.location.directory, event.input?.workdir || "."),
           })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason && hook.failClosed) throw new Error(reason)
+          if (!result || !hook.failClosed) continue
+          const decision = guardDecision(result)
+          if (decision.effect === "deny") throw new Error(decision.message)
         }
       })
     }
@@ -126,48 +137,67 @@ export default Plugin.define({
     const afterEdit = HOOKS.filter((hook) => hook.event === "afterFileEdit")
     if (afterShell.length || afterEdit.length) {
       await ctx.tool.hook("execute.after", async (event) => {
+        if (event.status !== "completed") return
         const command = String(event.input?.command || "")
-        const file = String(event.input?.path || event.input?.filePath || "")
+        const { path, filePath, patchText, workdir } = event.input || {}
+        const file = path || filePath
+        const cwd = resolve(ctx.location.directory, workdir || ".")
         for (const hook of afterShell) {
-          if (event.tool !== "bash" || !matches(hook, command)) continue
+          if (!isShellTool(event.tool) || !matches(hook, command)) continue
           await runLimited(hook, {
             hook_event_name: hook.event,
             tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            cwd: ctx.location.directory,
+            command,
+            output: event.result?.output || "",
+            cwd,
           })
         }
+        if (!afterEdit.length) return
+        if (!/^(write|edit|apply_patch|patch)$/.test(event.tool)) return
+        const files = file ? [file] : [
+          ...String(patchText || "").matchAll(
+            /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm,
+          ),
+        ].map((match) => match[1])
         for (const hook of afterEdit) {
-          if (!/write|edit|apply_patch/.test(event.tool)) continue
-          await runLimited(hook, {
-            hook_event_name: hook.event,
-            tool: event.tool,
-            tool_input: event.input,
-            input: event.input,
-            file_path: file,
-            cwd: ctx.location.directory,
-          })
+          for (const file_path of new Set(files)) {
+            await runLimited(hook, {
+              hook_event_name: hook.event, tool: event.tool, file_path, edits: [], cwd,
+            })
+          }
         }
       })
     }
     const guards = before.filter((hook) => hook.failClosed)
-    if (guards.length) {
+    if (guards.length || Object.keys(UNAVAILABLE_SKILLS).length) {
       await ctx.permission.hook("evaluate", async (event) => {
-        const text = [event.action, ...event.resources].join(" ")
-        for (const hook of guards) {
-          if (!matches(hook, text)) continue
-          const result = await runLimited(hook, {
-            hook_event_name: hook.event,
-            action: event.action,
-            resources: event.resources,
-            cwd: ctx.location.directory,
-          })
-          if (!result) continue
-          const reason = blockReason(result)
-          if (reason) {
+        if (event.action === "skill") {
+          for (const id of event.resources) {
+            if (!Object.hasOwn(UNAVAILABLE_SKILLS, id)) continue
             event.effect = "deny"
-            event.message = reason
+            const hooks = UNAVAILABLE_SKILLS[id].join(", ")
+            event.message = `${id} requires unsupported OpenCode hooks: ${hooks}`
+            return
+          }
+        }
+        if (!isShellTool(event.action)) return
+        const { command: full, workdir, cwd } = event.metadata || {}
+        const directory = resolve(ctx.location.directory, workdir || cwd || ".")
+        const commands = typeof full === "string" ? [full] : event.resources
+        for (const command of commands) {
+          for (const hook of guards) {
+            if (!matches(hook, command)) continue
+            const result = await runLimited(hook, {
+              hook_event_name: hook.event,
+              command,
+              cwd: directory,
+            })
+            if (!result) continue
+            const decision = guardDecision(result)
+            if (decision.effect === "allow") continue
+            event.effect = decision.effect
+            event.message = decision.message
+            if (decision.effect === "deny") return
           }
         }
       })
