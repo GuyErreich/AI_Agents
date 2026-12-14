@@ -51,16 +51,13 @@ jobs:
           persist-credentials: false
           path: promotion-source
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Prepare and validate the release candidate
+        uses: ./.github/actions/prepare-release
         with:
-          python-version: "3.12"
-
-      - name: Generate and test the release candidate
-        run: |
-          uv run --locked python .github/scripts/prepare_release.py \
-            --root promotion-source --source-tag "$SOURCE_TAG" \
-            --branch "$TARGET_BRANCH" --artifact "$RUNNER_TEMP/promotion"
+          root: promotion-source
+          source-tag: ${{ env.SOURCE_TAG }}
+          branch: ${{ env.TARGET_BRANCH }}
+          artifact: ${{ runner.temp }}/promotion
 
       - name: Upload validated release candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

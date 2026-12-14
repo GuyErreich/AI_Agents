@@ -49,10 +49,10 @@ jobs:
         run: uv audit --frozen
 
       - name: Ruff lint
-        run: uv run ruff check plugins/ankyr-review/hooks scripts .github/scripts
+        run: uv run ruff check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Ruff format
-        run: uv run ruff format --check plugins/ankyr-review/hooks scripts .github/scripts
+        run: uv run ruff format --check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Type check (ty)
         run: >-

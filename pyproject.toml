@@ -34,8 +34,8 @@ preview = true
 quote-style = "double"
 
 [tool.ty.environment]
-root = ["plugins/ankyr-review/hooks", "scripts", ".github/scripts"]
-extra-paths = ["plugins/ankyr-review/hooks", "scripts", ".github/scripts"]
+root = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
+extra-paths = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
 
 [tool.ty.rules]
 dynamic-function-decorator-return = "error"
@@ -44,15 +44,15 @@ possibly-unresolved-reference = "warn"
 unsound-return = "error"
 
 [tool.ty.src]
-include = ["plugins/ankyr-review/hooks", "scripts", ".github/scripts"]
+include = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
 exclude = ["**/tests/**"]
 # Entrypoints keep PEP 723 for `uv run --script`; library modules (_types/_cost/_loop_state)
 # do not, so ty can resolve sibling imports via environment.root.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["plugins/ankyr-review/hooks", "scripts", ".github/scripts"]
-addopts = "-q --cov=plugins/ankyr-review/hooks --cov=scripts --cov=.github/scripts --cov-report=term --cov-report=xml"
+pythonpath = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
+addopts = "-q --cov=plugins/ankyr-review/hooks --cov=scripts --cov=.github/actions/prepare-release --cov-report=term --cov-report=xml"
 
 [tool.coverage.run]
 branch = false
