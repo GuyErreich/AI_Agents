@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Guy Erreich
+#
+# SPDX-License-Identifier: MIT
+
+set -eu
+entry=${BASH_SOURCE[0]}
+while [[ -L "$entry" ]]; do
+  directory="$(CDPATH= cd -- "$(dirname -- "$entry")" && pwd -P)"
+  target="$(readlink "$entry")"
+  case "$target" in
+    /*) entry="$target" ;;
+    *) entry="$directory/$target" ;;
+  esac
+done
+root="$(CDPATH= cd -- "$(dirname -- "$entry")" && pwd -P)"
+exec uv run --locked --project "$root" python "$root/scripts/ankyr_cli.py" "$@"

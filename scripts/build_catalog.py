@@ -272,7 +272,7 @@ def _load_plugin(
             "Skills only",
             "install-skills-in-any-agent",
             root / "scripts/install_skills.py",
-            f"Select this plugin with --plugin {slug} and choose your agents.",
+            f"Run ./ankyr install skill --plugin {slug} and choose your targets.",
         ),
     )
     requires = meta.get("requires")

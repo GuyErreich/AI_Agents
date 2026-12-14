@@ -55,6 +55,9 @@ def build_bundle(ref: str, out: Path, *, expected_version: str | None = None) ->
         raise ValueError(f"Invalid package version {version!r}")
     out.mkdir(parents=True, exist_ok=True)
     archive = out / f"{prefix}.tar.gz"
+    paths = DISTRIBUTION
+    if _git("ls-tree", "--name-only", commit, "--", "ankyr"):
+        paths = (*paths, "ankyr")
     subprocess.run(
         [
             "git",
@@ -64,7 +67,7 @@ def build_bundle(ref: str, out: Path, *, expected_version: str | None = None) ->
             f"--output={archive.resolve()}",
             commit,
             "--",
-            *DISTRIBUTION,
+            *paths,
         ],
         cwd=ROOT,
         check=True,
@@ -116,15 +119,16 @@ def build_bundle(ref: str, out: Path, *, expected_version: str | None = None) ->
     )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
     """Build the assets selected on the command line."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--expect-version")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     build_bundle(args.ref, args.out, expected_version=args.expect_version)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -284,8 +284,8 @@ def _check_inventory(
     return sources, problems
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: list[str] | None = None, *, prog: str | None = None) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--provider", choices=(*PROVIDERS, "all"), default="all")
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument(
