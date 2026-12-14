@@ -1,0 +1,11 @@
+{
+  "name": "opencode-ankyr-cpp",
+  "version": "1.15.0-dev",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

@@ -17,7 +17,8 @@ them to ``.claude/rules`` or ``~/.claude/rules``. Cursor hooks move to
 which Claude always auto-loads. Codex output is a portable root
 ``plugin.json`` plus ``.codex-plugin/hooks.json`` in place; Codex agents,
 skill invocation metadata, and always-on instruction bundles are written
-under ``dist/codex`` or beside each explicit-only skill.
+under ``dist/codex`` or beside each explicit-only skill. OpenCode output is
+a self-contained package tree under ``dist/opencode/<plugin>/``.
 """
 
 from __future__ import annotations
@@ -44,10 +45,11 @@ from harness.render import (
     cursor_manifest,
     cursor_marketplace,
     dump_json,
+    opencode_files,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROVIDERS = ("cursor", "claude", "codex")
+PROVIDERS = ("cursor", "claude", "codex", "opencode")
 
 
 def project_version(root: Path) -> str:
@@ -120,6 +122,16 @@ def _codex_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
     return outputs
 
 
+def _opencode_outputs(marketplace: Marketplace, version: str) -> dict[Path, str]:
+    opencode_root = REPO_ROOT / "dist" / "opencode"
+    outputs: dict[Path, str] = {}
+    for plugin in marketplace.plugins:
+        package_root = opencode_root / plugin.name
+        for rel, text in opencode_files(plugin, version).items():
+            outputs[package_root / rel] = text
+    return outputs
+
+
 def build_outputs(
     marketplace: Marketplace, version: str, provider: str
 ) -> dict[Path, str]:
@@ -131,6 +143,8 @@ def build_outputs(
         outputs.update(_claude_outputs(marketplace, version))
     if provider in ("all", "codex"):
         outputs.update(_codex_outputs(marketplace, version))
+    if provider in ("all", "opencode"):
+        outputs.update(_opencode_outputs(marketplace, version))
     return outputs
 
 

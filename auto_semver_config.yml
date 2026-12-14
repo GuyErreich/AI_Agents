@@ -63,6 +63,17 @@ version_files:
   - "plugins/ankyr-writing/plugin.json"
   - "plugins/ankyr-cpp/plugin.json"
   - "plugins/ankyr-unreal/plugin.json"
+  - "dist/opencode/ankyr/package.json"
+  - "dist/opencode/ankyr-review/package.json"
+  - "dist/opencode/ankyr-git/package.json"
+  - "dist/opencode/ankyr-authoring/package.json"
+  - "dist/opencode/ankyr-python/package.json"
+  - "dist/opencode/ankyr-node/package.json"
+  - "dist/opencode/ankyr-web/package.json"
+  - "dist/opencode/ankyr-designer/package.json"
+  - "dist/opencode/ankyr-writing/package.json"
+  - "dist/opencode/ankyr-cpp/package.json"
+  - "dist/opencode/ankyr-unreal/package.json"
 
 commit_groups:
   summary_mode: header_only
