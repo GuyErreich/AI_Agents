@@ -216,6 +216,7 @@ def test_target_root_uses_native_paths(
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
 
     assert install_skills.target_root("claude", "user") == home / ".claude" / "skills"
@@ -230,6 +231,21 @@ def test_target_root_uses_native_paths(
     assert install_skills.target_root("opencode", "project", tmp_path) == (
         tmp_path / ".opencode" / "skills"
     )
+
+
+def test_target_root_honors_xdg_config_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    config = tmp_path / "config"
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
+
+    assert install_skills.target_root("opencode", "user") == (
+        config / "opencode" / "skills"
+    )
+    assert install_skills.target_root("claude", "user") == home / ".claude" / "skills"
 
 
 def test_real_repo_skills_have_unique_ids() -> None:
