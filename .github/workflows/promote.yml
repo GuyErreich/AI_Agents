@@ -36,6 +36,27 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install uv for promotion validation
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate the source tag before promotion
+        env:
+          SOURCE_TAG: ${{ inputs.from_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$(mktemp -d)"
+          trap 'rm -rf "$candidate"' EXIT
+          git archive "refs/tags/$SOURCE_TAG" | tar -x -C "$candidate"
+          cd "$candidate"
+          if [ -x ./ankyr ]; then
+            ./ankyr build --check
+          fi
+          RELEASE_TAG="$SOURCE_TAG" uv run --locked python scripts/sync_version.py --check
+          RELEASE_TAG="$SOURCE_TAG" uv run --locked python scripts/validate_plugin.py
+
       - name: Get GitHub App Token
         uses: ./.github/actions/app-authentication
         id: app-token

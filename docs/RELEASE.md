@@ -177,3 +177,17 @@ the installation instructions that match that version.
 ./ankyr release bundle \
   --ref <tag> --expect-version <tag> --out /tmp/ankyr-release
 ```
+
+### Generation during the transition
+
+PR CI checks the checked-in files and uploads the per-provider coverage
+report. The tag gate checks the same output and exercises a separate consumer
+installation from the extracted bundle. Manual promotion validates its
+source tag before requesting write credentials.
+
+Action Semver Control currently owns destination versioning, commits, and
+tagging. Its promotion interface has no renderer hook between versioning and
+tagging, so source changes still travel with regenerated output. Switching
+to source-only changes requires a release-action integration that generates
+and validates the destination tree before creating the signed release commit
+and tag. Keep the staging and production tags attached to validated commits.
