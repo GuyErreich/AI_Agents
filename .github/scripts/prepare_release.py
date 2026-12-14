@@ -25,6 +25,11 @@ from pathlib import Path
 
 import yaml
 
+# Workflow helpers run by path, so make the repository's tooling importable.
+_SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+
 CHANNELS = {"staging": ("dev", "-dev", "-rc"), "main": ("staging", "-rc", "")}
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+"
 

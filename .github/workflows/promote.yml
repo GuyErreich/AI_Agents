@@ -58,7 +58,7 @@ jobs:
 
       - name: Generate and test the release candidate
         run: |
-          uv run --locked python scripts/prepare_release.py \
+          uv run --locked python .github/scripts/prepare_release.py \
             --root promotion-source --source-tag "$SOURCE_TAG" \
             --branch "$TARGET_BRANCH" --artifact "$RUNNER_TEMP/promotion"
 
