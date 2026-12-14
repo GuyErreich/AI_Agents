@@ -190,8 +190,9 @@ The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The
 Run `./ankyr build --report /tmp/ankyr-coverage.json` to see how each source
 skill, rule, subagent, hook, and skill resource reaches every provider. Use
 `./ankyr build --prune` after a rename or deletion to clear old files from
-reserved generated paths. Review source edits and resulting generated files
-together while promotion still consumes checked-in outputs.
+reserved generated paths. On `dev`, commit the source change. CI regenerates the provider files there.
+Run `./ankyr build --prune` before using a dev checkout as a local marketplace.
+Staging and production marketplaces ship the files generated during promotion.
 
 Codex bundles rules without a native file trigger as optional guides under
 `dist/codex/<plugin>/rules/`. OpenCode packages these under `rules/`. Consult

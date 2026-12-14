@@ -1,61 +1,97 @@
-name: Manual Semver Promotion
+name: Semver Promotion
 
 on:
+  push:
+    tags: ["*.*.*-dev"]
   workflow_dispatch:
     inputs:
       from_tag:
-        description: "Tag to promote (e.g. 1.0.0-dev)"
+        description: Source tag to promote
         required: true
         type: string
       to_branch:
-        description: "Target branch"
+        description: Target branch
         required: true
         default: staging
         type: choice
-        options:
-          - staging
-          - main
+        options: [staging, main]
       dry_run:
-        description: "Validate without performing changes"
-        required: false
+        description: Prepare and validate without publishing
         default: false
         type: boolean
 
+concurrency:
+  group: promotion-${{ inputs.to_branch || 'staging' }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+env:
+  SOURCE_TAG: ${{ inputs.from_tag || github.ref_name }}
+  TARGET_BRANCH: ${{ inputs.to_branch || 'staging' }}
 
 jobs:
-  promote:
-    name: Promote tag
+  prepare:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/dev'
+    name: Prepare and validate release
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout workflow tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
 
-      - name: Install uv for promotion validation
+      - name: Checkout source tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ format('refs/tags/{0}', env.SOURCE_TAG) }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: promotion-source
+
+      - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.12"
 
-      - name: Validate the source tag before promotion
-        env:
-          SOURCE_TAG: ${{ inputs.from_tag }}
-        shell: bash
+      - name: Generate and test the release candidate
         run: |
-          set -euo pipefail
-          candidate="$(mktemp -d)"
-          trap 'rm -rf "$candidate"' EXIT
-          git archive "refs/tags/$SOURCE_TAG" | tar -x -C "$candidate"
-          cd "$candidate"
-          if [ -x ./ankyr ]; then
-            ./ankyr build --check
-          fi
-          RELEASE_TAG="$SOURCE_TAG" uv run --locked python scripts/sync_version.py --check
-          RELEASE_TAG="$SOURCE_TAG" uv run --locked python scripts/validate_plugin.py
+          uv run --locked python scripts/promote_release.py prepare \
+            --root promotion-source --source-tag "$SOURCE_TAG" \
+            --branch "$TARGET_BRANCH" --artifact "$RUNNER_TEMP/promotion"
+
+      - name: Upload validated release candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: validated-promotion
+          path: ${{ runner.temp }}/promotion
+          if-no-files-found: error
+
+  publish:
+    if: ${{ !inputs.dry_run }}
+    needs: prepare
+    name: Publish verified branch and tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workflow tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the validated release candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: validated-promotion
+          path: ${{ runner.temp }}/promotion
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
 
       - name: Get GitHub App Token
         uses: ./.github/actions/app-authentication
@@ -64,40 +100,10 @@ jobs:
           client-id: ${{ vars.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
-      - name: Configure Git for App
+      - name: Publish the validated tree
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          git config user.name "${{ steps.app-token.outputs.user-name }}"
-          git config user.email "${{ steps.app-token.outputs.user-email }}"
-          git remote set-url origin "https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/${{ github.repository }}.git"
-
-      - name: Validate promotion (dry run)
-        if: ${{ inputs.dry_run }}
-        uses: GuyErreich/Action-Semver-Control@v1
-        with:
-          action: promote
-          to_branch: ${{ inputs.to_branch }}
-          from_tag: ${{ inputs.from_tag }}
-          dry_run: "true"
-          github-token: ${{ steps.app-token.outputs.token }}
-          signed-commits: "true"
-
-      - name: Execute Promotion
-        if: ${{ !inputs.dry_run }}
-        uses: GuyErreich/Action-Semver-Control@v1
-        with:
-          action: promote
-          to_branch: ${{ inputs.to_branch }}
-          from_tag: ${{ inputs.from_tag }}
-          github-token: ${{ steps.app-token.outputs.token }}
-          signed-commits: "true"
-
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "### Promotion"
-            echo "Source tag: \`${{ inputs.from_tag }}\`"
-            echo "Target branch: \`${{ inputs.to_branch }}\`"
-            echo "Dry run: \`${{ inputs.dry_run }}\`"
-            echo "Job status: \`${{ job.status }}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          uv run --locked python scripts/promote_release.py publish \
+            --source-tag "$SOURCE_TAG" --branch "$TARGET_BRANCH" \
+            --repository "$GITHUB_REPOSITORY" --artifact "$RUNNER_TEMP/promotion"

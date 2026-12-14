@@ -71,7 +71,7 @@ Two rulesets mirror [PersonalWebsite](https://github.com/GuyErreich/PersonalWebs
 
 **Linear history (dev only)** — squash-only integration on `dev`; omitted on `staging`/`main` because promotions are merge commits.
 
-**Bypass actors:** repository admins may bypass via pull request only. The Auto Semver Bot GitHub App (`Integration` `2720857`, same as Action-Semver-Control) has **always** bypass so finalize auto-promote and manual `promote.yml` can update `staging` without opening a PR for the direct ref update.
+**Bypass actors:** repository admins may bypass via pull request only. The Auto Semver Bot GitHub App (`Integration` `2720857`, same as Action-Semver-Control) has **always** bypass so Action Semver Control can finalize dev versions and the promotion workflow can publish verified staging and production commits.
 
 `release/**` is intentionally **not** covered so Action-Semver-Control can force-push release branches.
 
@@ -160,7 +160,7 @@ CI uploads Cobertura XML via `actions/upload-code-coverage`. Land coverage on `m
 
 ## Public marketplace checklist
 
-Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production stays **manual** (`staging→main` with `auto_promote: false` plus environment reviewer).
+Production tag must be an ancestor of `main` (enforced by `publish-production.yml`). On first production release, a GitHub issue is opened with the submission URL and checklist. Staging publishes are automatic on `*.*.*-rc` tags; production promotion starts through manual dispatch, and GitHub Release publication uses the production environment reviewer.
 
 ## Multi-harness download
 
@@ -178,16 +178,28 @@ the installation instructions that match that version.
   --ref <tag> --expect-version <tag> --out /tmp/ankyr-release
 ```
 
-### Generation during the transition
+### Prepare and publish
 
-PR CI checks the checked-in files and uploads the per-provider coverage
-report. The tag gate checks the same output and exercises a separate consumer
-installation from the extracted bundle. Manual promotion validates its
-source tag before requesting write credentials.
+PR CI generates providers from source and uploads a coverage report. The dev
+Pages build also regenerates before rendering. Git marketplaces on staging
+and production use the provider files committed by promotion.
 
-Action Semver Control currently owns destination versioning, commits, and
-tagging. Its promotion interface has no renderer hook between versioning and
-tagging, so source changes still travel with regenerated output. Switching
-to source-only changes requires a release-action integration that generates
-and validates the destination tree before creating the signed release commit
-and tag. Keep the staging and production tags attached to validated commits.
+Action Semver Control still versions and tags dev. Each new dev tag starts
+Semver Promotion for staging. Use workflow dispatch from `dev` to promote an
+RC tag to `main` or to prepare a dry run. The existing production environment
+review gates GitHub Release publication.
+
+1. The read-only job pins the source tag and destination tip, takes the source
+   snapshot, and updates its release metadata. It regenerates the provider
+   files, validates the destination version, and smoke-tests the archive.
+2. The publish job recreates the validated tree from its patch before uploading
+   any Git objects. It compares the GitHub tree hash, verifies the App-signed
+   commit, and updates the destination branch without a force push. It tags
+   that exact commit.
+3. The tag workflows build release assets from the signed commit. The bundle
+   index points at that commit and its contents match the validated file tree.
+
+If publishing stops after the branch advances and before tagging, rerun the
+failed publish job from the same workflow run. It verifies the existing commit
+against that run's artifact before creating the tag. If the branch moved to a
+different tree, prepare a fresh candidate.

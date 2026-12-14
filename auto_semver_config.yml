@@ -8,7 +8,8 @@ suffixes:
 promotions:
   - from_branch: dev
     to_branch: staging
-    auto_promote: true
+    # The promotion workflow prepares and verifies the destination tree.
+    auto_promote: false
   - from_branch: staging
     to_branch: main
     auto_promote: false

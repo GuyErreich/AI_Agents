@@ -68,6 +68,13 @@ jobs:
           --root checkouts/staging --out site/staging
           --source-ref staging --channel staging
 
+      - name: Generate dev catalog inputs
+        working-directory: checkouts/dev
+        run: |
+          if [ -x ./ankyr ]; then
+            ./ankyr build --prune
+          fi
+
       - name: Build dev catalog
         run: >-
           uv run --project checkouts/dev python checkouts/dev/scripts/build_catalog.py
