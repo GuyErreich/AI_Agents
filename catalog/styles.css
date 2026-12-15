@@ -285,14 +285,6 @@ dialog:focus-visible {
   overflow: auto;
 }
 
-.install-steps {
-  margin: 0;
-  padding-left: 1.25rem;
-  display: grid;
-  gap: 0.65rem;
-  line-height: 1.45;
-}
-
 .install-option + .install-option {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
@@ -304,9 +296,20 @@ dialog:focus-visible {
   font-weight: 600;
 }
 
-.install-option summary + * {
-  margin-top: 0.75rem;
+.install-method {
+  margin: 0.65rem 0 0 0.875rem;
 }
+
+.install-method summary {
+  font-weight: 400;
+}
+
+.install-method p {
+  margin: 0.65rem 0 0;
+  font-size: 0.875rem;
+}
+
+.install-method a { color: inherit; }
 
 .install-repo {
   margin: 0.75rem 0;
