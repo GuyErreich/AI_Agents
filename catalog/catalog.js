@@ -70,6 +70,7 @@
         if (!method.open) {
           return;
         }
+        installStatus.textContent = "";
         installMethods.forEach(function (other) {
           if (other !== method) {
             other.open = false;

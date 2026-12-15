@@ -629,8 +629,13 @@ assert(
   cursorMethods.map((card) => card.open).join(",") === "false,false,false",
   "closing a method should leave the others closed",
 );
+installStatus.textContent = "Copied to clipboard.";
 cursorMethods[0].open = true;
 cursorMethods[0].dispatch("toggle");
+assert(
+  installStatus.textContent === "",
+  "opening a method should clear the copy feedback",
+);
 install.close();
 addMarketplace.dispatch("click");
 assert(
