@@ -502,6 +502,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
     details = bc.render_fragments(catalog)["plugins"]
     assert 'class="plugin-setup"' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
+    assert 'class="setup-method" href="' in details
+    assert '<span class="setup-method-name">Cursor</span>' in details
+    assert '<span class="setup-method-arrow" aria-hidden="true">›</span>' in details
     assert "/blob/staging/plugins/ankyr/skills/demo-skill/SKILL.md" in details
     assert "#install-in-opencode" not in details
 
@@ -511,4 +514,5 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     details = bc.render_fragments(bc.load_catalog(root, "staging"))["plugins"]
     assert "/blob/staging/README.md#install-in-opencode" in details
+    assert '<span class="setup-method-name">OpenCode</span>' in details
     assert "dist/opencode/ankyr" in details

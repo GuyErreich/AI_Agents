@@ -448,17 +448,21 @@ def _render_setup(plugin: Plugin) -> str:
     if not plugin.setup:
         return ""
     items = "".join(
-        f'<li><a href="{_e(url)}">{_e(name)}</a> — {_e(instruction)}</li>'
+        f'<a class="setup-method" href="{_e(url)}">'
+        f'<span class="setup-method-name">{_e(name)}</span>'
+        f'<span class="setup-method-desc">{_e(instruction)}</span>'
+        f'<span class="setup-method-arrow" aria-hidden="true">›</span></a>'
         for name, url, instruction in plugin.setup
     )
     dependencies = (
-        f"<p>Required plugins: {_e(', '.join(plugin.requires))}.</p>"
+        f'<p class="setup-requires">Required plugins: '
+        f"{_e(', '.join(plugin.requires))}.</p>"
         if plugin.requires
         else ""
     )
     return (
         '<section class="plugin-setup"><h3>Set up this plugin</h3>'
-        f"{dependencies}<ul>{items}</ul></section>"
+        f'{dependencies}<div class="setup-methods">{items}</div></section>'
     )
 
 
