@@ -64,18 +64,11 @@
     installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", copyInstallText);
     });
-    var installMethods = installDialog.querySelectorAll(".install-method");
-    installMethods.forEach(function (method) {
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
       method.addEventListener("toggle", function () {
-        if (!method.open) {
-          return;
+        if (method.open) {
+          installStatus.textContent = "";
         }
-        installStatus.textContent = "";
-        installMethods.forEach(function (other) {
-          if (other !== method) {
-            other.open = false;
-          }
-        });
       });
     });
     if (installClose) {

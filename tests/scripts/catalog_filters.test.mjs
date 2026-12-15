@@ -615,20 +615,6 @@ assert(
 assert(installStatus.textContent === "", "provider changes should clear copy feedback");
 
 const cursorMethods = installProviders[0].cards;
-cursorMethods[0].open = true;
-cursorMethods[0].dispatch("toggle");
-cursorMethods[1].open = true;
-cursorMethods[1].dispatch("toggle");
-assert(
-  cursorMethods.map((card) => card.open).join(",") === "false,true,false",
-  "opening one install method should close the others",
-);
-cursorMethods[1].open = false;
-cursorMethods[1].dispatch("toggle");
-assert(
-  cursorMethods.map((card) => card.open).join(",") === "false,false,false",
-  "closing a method should leave the others closed",
-);
 installStatus.textContent = "Copied to clipboard.";
 cursorMethods[0].open = true;
 cursorMethods[0].dispatch("toggle");
