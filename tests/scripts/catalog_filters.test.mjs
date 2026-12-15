@@ -422,9 +422,15 @@ const installProviders = ["cursor", "claude", "codex"].map((provider, index) => 
     checked: index === 0,
   });
   const methods = el("div", { id, hidden: index !== 0 });
+  const cards = ["plugin", "prompt", "cli"].map(() =>
+    el("details", { className: "install-method" })
+  );
+  for (const card of cards) {
+    methods.appendChild(card);
+  }
   install.appendChild(radio);
   install.appendChild(methods);
-  return { radio, methods };
+  return { radio, methods, cards };
 });
 body.appendChild(addMarketplace);
 body.appendChild(install);
@@ -604,5 +610,21 @@ assert(
   "the picker should show only the selected provider",
 );
 assert(installStatus.textContent === "", "provider changes should clear copy feedback");
+
+const cursorMethods = installProviders[0].cards;
+cursorMethods[0].open = true;
+cursorMethods[0].dispatch("toggle");
+cursorMethods[1].open = true;
+cursorMethods[1].dispatch("toggle");
+assert(
+  cursorMethods.map((card) => card.open).join(",") === "false,true,false",
+  "opening one install method should close the others",
+);
+cursorMethods[1].open = false;
+cursorMethods[1].dispatch("toggle");
+assert(
+  cursorMethods.map((card) => card.open).join(",") === "false,false,false",
+  "closing a method should leave the others closed",
+);
 
 console.log("catalog filters ok");
