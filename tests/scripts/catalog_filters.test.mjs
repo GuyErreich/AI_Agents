@@ -360,6 +360,11 @@ const reviewDetail = detail(
   ],
 );
 
+const reviewRequires = el("p", {
+  className: "setup-requires",
+  text: "Depends on ankyr. Install it first.",
+});
+reviewDetail.appendChild(reviewRequires);
 const reviewSetup = el("details", { className: "plugin-setup" });
 reviewSetup.appendChild(el("summary", {
   className: "setup-toggle",
@@ -597,6 +602,17 @@ assert(
   panelBody.querySelector(".setup-toggle").textContent === "Install this plugin",
   "the disclosure toggle should invite the install click",
 );
+const panelRequires = panelBody.querySelector(".setup-requires");
+assert(
+  panelRequires &&
+    panelRequires.textContent === "Depends on ankyr. Install it first.",
+  "panel should keep the required-plugin callout visible while setup stays collapsed",
+);
+assert(
+  panelBody.children.indexOf(panelRequires) <
+    panelBody.children.indexOf(panelSetup),
+  "required-plugin callout should precede the install toggle",
+);
 // The harness has no native summary toggle, so open it the way a click would.
 panelSetup.open = true;
 assert(!panelKinds.hidden, "several kinds should show the tabs");
@@ -628,6 +644,10 @@ assert(
 
 coreCard.querySelector(".card").dispatch("click");
 assert(!panelBody.querySelector(".plugin-setup"), "setup must follow the active plugin");
+assert(
+  !panelBody.querySelector(".setup-requires"),
+  "plugins without requirements should show no callout",
+);
 
 addMarketplace.dispatch("click");
 assert(install.open, "marketplace button should open the picker");

@@ -444,9 +444,21 @@ def _script_supplies(hooks: Sequence[Supply]) -> tuple[Supply, ...]:
     )
 
 
-def _render_setup(plugin: Plugin) -> str:
-    if not plugin.setup:
+def _render_requires(plugin: Plugin) -> str:
+    if not plugin.requires:
         return ""
+    names = _e(", ".join(plugin.requires))
+    pronoun = "it" if len(plugin.requires) == 1 else "them"
+    return (
+        f'<p class="setup-requires"><strong>Depends on {names}.</strong> '
+        f"Install {pronoun} first.</p>"
+    )
+
+
+def _render_setup(plugin: Plugin) -> str:
+    requires = _render_requires(plugin)
+    if not plugin.setup:
+        return requires
     items = "".join(
         f'<a class="setup-method" href="{_e(url)}">'
         f'<span class="setup-method-name">{_e(name)}</span>'
@@ -454,17 +466,12 @@ def _render_setup(plugin: Plugin) -> str:
         f'<span class="setup-method-arrow" aria-hidden="true">›</span></a>'
         for name, url, instruction in plugin.setup
     )
-    dependencies = (
-        f'<p class="setup-requires">Required plugins: '
-        f"{_e(', '.join(plugin.requires))}.</p>"
-        if plugin.requires
-        else ""
-    )
     return (
+        f"{requires}"
         '<details class="plugin-setup">'
         '<summary class="setup-toggle"><span>Install this plugin</span>'
         '<span class="setup-toggle-arrow" aria-hidden="true">›</span></summary>'
-        f'{dependencies}<div class="setup-methods">{items}</div></details>'
+        f'<div class="setup-methods">{items}</div></details>'
     )
 
 

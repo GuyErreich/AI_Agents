@@ -932,11 +932,21 @@ code {
 .plugin-setup[open] .setup-toggle-arrow { transform: rotate(90deg); }
 
 .setup-requires {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  margin: 1.25rem 0 0.75rem;
+  padding: 0.65rem 0.875rem;
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+  background: var(--accent-bg);
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.45;
 }
+
+.setup-requires strong { color: var(--accent); }
+
+.setup-requires + .plugin-setup { margin-top: 0; }
 
 .setup-methods {
   display: grid;

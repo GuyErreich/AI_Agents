@@ -317,6 +317,10 @@
       }
     }
     panelBody.textContent = "";
+    var requires = detail.querySelector(".setup-requires");
+    if (requires) {
+      panelBody.appendChild(requires.cloneNode(true));
+    }
     var setup = detail.querySelector(".plugin-setup");
     if (setup) {
       var setupClone = setup.cloneNode(true);
