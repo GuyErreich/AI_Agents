@@ -28,6 +28,9 @@
       return;
     }
     installStatus.textContent = "";
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+      method.open = false;
+    });
     installDialog.showModal();
     installClose.focus();
   }

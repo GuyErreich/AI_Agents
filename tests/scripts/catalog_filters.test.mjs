@@ -629,5 +629,13 @@ assert(
   cursorMethods.map((card) => card.open).join(",") === "false,false,false",
   "closing a method should leave the others closed",
 );
+cursorMethods[0].open = true;
+cursorMethods[0].dispatch("toggle");
+install.close();
+addMarketplace.dispatch("click");
+assert(
+  cursorMethods.every((card) => !card.open),
+  "reopening the picker should collapse the previous method",
+);
 
 console.log("catalog filters ok");
