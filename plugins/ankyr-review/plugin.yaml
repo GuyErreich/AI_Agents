@@ -1,0 +1,22 @@
+# Canonical plugin metadata. Generated manifests derive from this file;
+# `version` comes from pyproject.toml at build time. Edit here, then run
+# `uv run python scripts/build_harness.py`.
+name: ankyr-review
+displayName: Ankyr Review
+summary: 'Ankyr review: reviewer, PR resolver, improve-code, review loops, subagents, and hooks.'
+description: Ankyr review — reviewer, PR resolver, improve-code, local and PR review loops, subagents, and review-loop hooks. Install with the Ankyr core plugin.
+author:
+  name: Guy Erreich
+homepage: https://github.com/GuyErreich/AI_Agents
+repository: https://github.com/GuyErreich/AI_Agents
+license: MIT
+logo: assets/logo.svg
+keywords:
+- skills
+- rules
+- agents
+- hooks
+- code-review
+- ankyr
+requires:
+- ankyr

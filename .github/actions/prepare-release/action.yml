@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Guy Erreich
+#
+# SPDX-License-Identifier: MIT
+name: 'Prepare Release'
+description: 'Prepare and validate a release tree for promotion'
+
+inputs:
+  source-tag:
+    description: 'Tag being promoted'
+    required: true
+  branch:
+    description: 'Destination channel branch'
+    required: true
+  artifact:
+    description: 'Directory for the patch and manifest'
+    required: true
+  root:
+    description: 'Checkout of the source tag'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        python-version: "3.12"
+
+    - name: Prepare and validate the release candidate
+      shell: bash
+      run: |
+        set -euo pipefail
+        uv run --locked python "${{ github.action_path }}/prepare_release.py" \
+          --root "${{ inputs.root }}" \
+          --source-tag "${{ inputs.source-tag }}" \
+          --branch "${{ inputs.branch }}" \
+          --artifact "${{ inputs.artifact }}"

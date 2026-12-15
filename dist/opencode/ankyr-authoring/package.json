@@ -1,0 +1,11 @@
+{
+  "name": "opencode-ankyr-authoring",
+  "version": "1.16.2-rc",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

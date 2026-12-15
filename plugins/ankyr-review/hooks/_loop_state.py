@@ -1211,7 +1211,7 @@ def loop_subagent_type(event: HookEvent | None) -> str:
     for key in ("subagent_type", "subagentType", "agent_type", "type"):
         raw = event.get(key)
         if isinstance(raw, str) and raw.strip():
-            return raw.strip()
+            return raw.strip().removeprefix("ankyr-review:")
     return ""
 
 

@@ -328,6 +328,10 @@ def check_cross_plugin_skill_refs(
         for path in sorted(plugin_dir.rglob("*")):
             if not path.is_file() or path.suffix.lower() not in {".md", ".mdc"}:
                 continue
+            if path.relative_to(plugin_dir).parts[:1] == ("claude-agents",):
+                # Generated Claude copies restate a canonical file; the
+                # canonical file is scanned and ratcheted on its own.
+                continue
             try:
                 rel = path.relative_to(repo_root).as_posix()
             except ValueError:
@@ -751,6 +755,8 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
 
     check_manifest_paths(_rel(manifest_path), manifest, errors)
     check_logo(plugin_root, manifest, errors)
+    check_codex_manifest(plugin_root, errors)
+    check_opencode_package(plugin_root, errors)
 
     skills_dir = plugin_root / "skills"
     skill_files = sorted(skills_dir.rglob("SKILL.md")) if skills_dir.is_dir() else []
@@ -852,11 +858,222 @@ def validate_plugin(plugin_root: Path, errors: list[str]) -> None:
     check_reference_links(plugin_root, errors)
     check_stray_artifacts(plugin_root, errors)
     check_context_budget(plugin_root, errors)
+    check_claude_manifest(plugin_root, errors)
+
+
+def check_claude_manifest(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated Claude manifest when it exists."""
+    path = plugin_root / ".claude-plugin" / "plugin.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != plugin_root.name:
+        errors.append(f"{_rel(path)}: name must match the directory")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    agents = data.get("agents")
+    if agents is not None:
+        if not isinstance(agents, list):
+            errors.append(f"{_rel(path)}: agents must be a list")
+            return
+        for entry in agents:
+            rel = str(entry)
+            target = (plugin_root / rel).resolve()
+            if not target.is_file():
+                errors.append(f"{_rel(path)}: agent path not found: {rel}")
+
+
+def check_claude_marketplace(errors: list[str]) -> None:
+    """Check the root Claude marketplace entries resolve to plugin dirs."""
+    path = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        errors.append(f"{_rel(path)}: plugins must be a non-empty list")
+        return
+    for index, entry in enumerate(plugins):
+        if not isinstance(entry, dict):
+            errors.append(f"{_rel(path)}: plugins[{index}] must be an object")
+            continue
+        source = str(entry.get("source") or "")
+        if not source.startswith("./") or ".." in source:
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source must be a relative path"
+            )
+            continue
+        if not (REPO_ROOT / source[2:]).is_dir():
+            errors.append(f"{_rel(path)}: plugins[{index}].source not found: {source}")
+
+
+def check_codex_manifest(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated portable Codex manifest when it exists."""
+    path = plugin_root / "plugin.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != plugin_root.name:
+        errors.append(f"{_rel(path)}: name must match the directory")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    extensions = data.get("extensions")
+    openai = extensions.get("com.openai") if isinstance(extensions, dict) else None
+    if not isinstance(openai, dict):
+        errors.append(f"{_rel(path)}: extensions.com.openai is required")
+        return
+    hooks_rel = openai.get("hooks")
+    if hooks_rel is not None:
+        if not isinstance(hooks_rel, str) or not hooks_rel.startswith("./"):
+            errors.append(f"{_rel(path)}: hooks must be a ./-relative path")
+            return
+        if ".." in Path(hooks_rel).parts:
+            errors.append(f"{_rel(path)}: hooks must stay inside the plugin root")
+            return
+        if not (plugin_root / hooks_rel[2:]).is_file():
+            errors.append(f"{_rel(path)}: hooks path not found: {hooks_rel}")
+
+
+def check_codex_marketplace(errors: list[str]) -> None:
+    """Check the root Codex marketplace entries resolve to plugin dirs."""
+    path = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not plugins:
+        errors.append(f"{_rel(path)}: plugins must be a non-empty list")
+        return
+    for index, entry in enumerate(plugins):
+        if not isinstance(entry, dict):
+            errors.append(f"{_rel(path)}: plugins[{index}] must be an object")
+            continue
+        source = entry.get("source")
+        rel = source.get("path") if isinstance(source, dict) else source
+        if not isinstance(rel, str) or not rel.startswith("./") or ".." in rel:
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source.path must be a relative path"
+            )
+            continue
+        if not (REPO_ROOT / rel[2:]).is_dir():
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].source.path not found: {rel}"
+            )
+        policy = entry.get("policy")
+        if not isinstance(policy, dict) or not policy.get("installation"):
+            errors.append(
+                f"{_rel(path)}: plugins[{index}].policy.installation is required"
+            )
+
+
+def check_opencode_package(plugin_root: Path, errors: list[str]) -> None:
+    """Check the generated OpenCode package when it exists."""
+    package_dir = REPO_ROOT / "dist" / "opencode" / plugin_root.name
+    path = package_dir / "package.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return
+    if not isinstance(data, dict):
+        errors.append(f"{_rel(path)}: root must be an object")
+        return
+    if str(data.get("name") or "") != f"opencode-{plugin_root.name}":
+        errors.append(f"{_rel(path)}: name must be opencode-{plugin_root.name}")
+    try:
+        expected = _pyproject_version()
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        return
+    if str(data.get("version") or "") != expected:
+        errors.append(f"{_rel(path)}: version must be {expected}")
+    exports = data.get("exports")
+    entry = exports.get(".") if isinstance(exports, dict) else None
+    if entry != "./index.ts":
+        errors.append(f"{_rel(path)}: exports['.'] must be ./index.ts")
+        return
+    index_path = package_dir / "index.ts"
+    if not index_path.is_file():
+        errors.append(f"{_rel(index_path)}: generated entry point missing")
+        return
+    text = index_path.read_text(encoding="utf-8")
+    if "Plugin.define" not in text:
+        errors.append(f"{_rel(index_path)}: must use Plugin.define")
+    if (plugin_root / "hooks" / "hooks.yaml").is_file() and not (
+        package_dir / "hooks" / "run-python.sh"
+    ).is_file():
+        errors.append(
+            f"{_rel(package_dir / 'hooks' / 'run-python.sh')}: "
+            "bundled hook runner missing"
+        )
+
+
+def check_generated_drift(errors: list[str]) -> None:
+    """Fail when committed generated files differ from the neutral tree."""
+    import build_harness
+    from harness.model import ModelError, load_marketplace
+
+    try:
+        marketplace = load_marketplace(REPO_ROOT)
+        version = build_harness.project_version(REPO_ROOT)
+        outputs = build_harness.build_outputs(marketplace, version, "all")
+    except ModelError as exc:
+        errors.append(f"neutral tree: {exc}")
+        return
+    drifted = build_harness.check_outputs(outputs)
+    for path in drifted + build_harness.stale_outputs(outputs):
+        errors.append(
+            f"{_rel(path)}: generated file is stale; run "
+            "`uv run python scripts/build_harness.py`"
+        )
 
 
 def main() -> int:
     """Validate marketplace.json and every plugin it lists."""
     errors: list[str] = []
+    check_generated_drift(errors)
+    check_claude_marketplace(errors)
+    check_codex_marketplace(errors)
     check_readme(errors)
     try:
         marketplace = _load_json(MARKETPLACE_PATH)

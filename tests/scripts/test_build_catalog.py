@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -29,31 +28,31 @@ def _tree(
     skill_description: str | None = "Does a thing. Use it often.",
     hooks: bool = False,
 ) -> Path:
-    """Write a one-plugin marketplace tree under ``root``."""
+    """Write a one-plugin neutral marketplace tree under ``root``."""
     _write(
-        root / ".cursor-plugin" / "marketplace.json",
-        json.dumps(
-            {
-                "metadata": {"version": "9.9.9", "pluginRoot": "plugins"},
-                "plugins": [{"name": plugin, "source": plugin}],
-            }
-        ),
+        root / "marketplace.yaml",
+        f"name: ankyr\npluginRoot: plugins\npluginOrder:\n- {plugin}\n",
+    )
+    _write(
+        root / "pyproject.toml",
+        '[project]\nname = "demo"\nversion = "9.9.9"\n',
     )
     plugin_dir = root / "plugins" / plugin
-    manifest: dict[str, str] = {
-        "displayName": "Demo Plugin",
-        "description": "Demo plugin description.",
-        "repository": "https://github.com/example/repo/",
-    }
+    meta = (
+        f"name: {plugin}\n"
+        "displayName: Demo Plugin\n"
+        "description: Demo plugin description.\n"
+        "repository: https://github.com/example/repo/\n"
+    )
     if hooks:
-        manifest["hooks"] = "./hooks/hooks.json"
         _write(
-            plugin_dir / "hooks" / "hooks.json",
-            json.dumps(
-                {"hooks": {"stop": [{"command": "bash ./hooks/run-python.sh gate.py"}]}}
-            ),
+            plugin_dir / "hooks" / "hooks.yaml",
+            "version: 1\n"
+            "hooks:\n"
+            "  stop:\n"
+            "  - command: bash ./hooks/run-python.sh gate.py\n",
         )
-    _write(plugin_dir / ".cursor-plugin" / "plugin.json", json.dumps(manifest))
+    _write(plugin_dir / "plugin.yaml", meta)
     front = (
         f"description: {skill_description}\n" if skill_description is not None else ""
     )
@@ -172,9 +171,14 @@ def test_grid_is_one_flat_list_in_shelf_order() -> None:
 
 def test_details_carry_shelf_meta_and_group_counts() -> None:
     plugins = bc.render_fragments(bc.load_catalog(bc.REPO_ROOT))["plugins"]
-    review = plugins.split('id="ankyr-review"', 1)[1].split('<section class="detail"', 1)[0]
+    review = plugins.split('id="ankyr-review"', 1)[1].split(
+        '<section class="detail"', 1
+    )[0]
 
-    assert '<p class="detail-meta"><span class="tag tag-workflow">Workflow</span>' in review
+    assert (
+        '<p class="detail-meta"><span class="tag tag-workflow">Workflow</span>'
+        in review
+    )
     assert '<span class="group-count">2</span>' in review
     assert '<span class="group-count">6</span>' in review
 
@@ -247,10 +251,7 @@ def test_plugin_without_shelf_fails(tmp_path: Path) -> None:
 
 
 def test_empty_marketplace_fails(tmp_path: Path) -> None:
-    _write(
-        tmp_path / ".cursor-plugin" / "marketplace.json",
-        json.dumps({"metadata": {}, "plugins": []}),
-    )
+    _write(tmp_path / "marketplace.yaml", "name: ankyr\npluginOrder: []\n")
 
     with pytest.raises(bc.CatalogError, match="no plugins listed"):
         bc.load_catalog(tmp_path)
@@ -258,7 +259,9 @@ def test_empty_marketplace_fails(tmp_path: Path) -> None:
 
 def test_review_lists_each_hook_script_once() -> None:
     plugins = bc.render_fragments(bc.load_catalog(bc.REPO_ROOT))["plugins"]
-    review = plugins.split('id="ankyr-review"', 1)[1].split('<section class="detail"', 1)[0]
+    review = plugins.split('id="ankyr-review"', 1)[1].split(
+        '<section class="detail"', 1
+    )[0]
     scripts = review.split('data-kind="scripts"', 1)[1]
 
     assert scripts.count("review_loop_budget") == 1
@@ -281,7 +284,12 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'name="use"' in form
     assert 'name="kind"' not in form
     assert 'name="kind"' in dialog
-    for slot in ("panel-head", 'id="panel-title"', 'id="panel-source"', 'aria-label="Close"'):
+    for slot in (
+        "panel-head",
+        'id="panel-title"',
+        'id="panel-source"',
+        'aria-label="Close"',
+    ):
         assert slot in dialog, slot
     assert 'src="logos/dark/ankyr.svg"' in template
     assert 'src="logos/light/ankyr.svg"' in template
@@ -291,7 +299,7 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'data-repo="https://github.com/GuyErreich/AI_Agents"' in template
     assert 'id="install"' in template
     assert "https://github.com/GuyErreich/AI_Agents" in template
-    assert "Portable Cursor plugins." in template
+    assert "Portable agent plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
     assert 'src="catalog.js"' in template
@@ -409,4 +417,25 @@ def test_main_returns_one_and_prints_reason_on_error(
     code = bc.main(["--out", str(tmp_path / "site")])
 
     assert code == 1
-    assert "marketplace.json" in capsys.readouterr().err
+    assert "marketplace.yaml" in capsys.readouterr().err
+
+
+def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    plugin = root / "plugins/ankyr"
+    cursor_manifest = plugin / ".cursor-plugin/plugin.json"
+    cursor_manifest.parent.mkdir(exist_ok=True)
+    cursor_manifest.write_text("{}", encoding="utf-8")
+
+    catalog = bc.load_catalog(root, "staging")
+    details = bc.render_fragments(catalog)["plugins"]
+    assert "/blob/staging/README.md#install-in-cursor" in details
+    assert "#install-in-opencode" not in details
+
+    package = root / "dist/opencode/ankyr/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text("{}", encoding="utf-8")
+
+    details = bc.render_fragments(bc.load_catalog(root, "staging"))["plugins"]
+    assert "/blob/staging/README.md#install-in-opencode" in details
+    assert "dist/opencode/ankyr" in details

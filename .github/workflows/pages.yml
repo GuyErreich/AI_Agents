@@ -58,19 +58,26 @@ jobs:
 
       - name: Build production catalog
         run: >-
-          uv run python scripts/build_catalog.py
+          uv run --project checkouts/main python checkouts/main/scripts/build_catalog.py
           --root checkouts/main --out site
           --source-ref main --channel production
 
       - name: Build staging catalog
         run: >-
-          uv run python scripts/build_catalog.py
+          uv run --project checkouts/staging python checkouts/staging/scripts/build_catalog.py
           --root checkouts/staging --out site/staging
           --source-ref staging --channel staging
 
+      - name: Generate dev catalog inputs
+        working-directory: checkouts/dev
+        run: |
+          if [ -x ./ankyr ]; then
+            ./ankyr build --prune
+          fi
+
       - name: Build dev catalog
         run: >-
-          uv run python scripts/build_catalog.py
+          uv run --project checkouts/dev python checkouts/dev/scripts/build_catalog.py
           --root checkouts/dev --out site/dev
           --source-ref dev --channel dev
 

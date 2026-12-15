@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-cpp",
+  "version": "1.16.2-rc",
+  "description": "Ankyr C++20 language skill and glob rule. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "cpp",
+    "c++",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr C++",
+        "shortDescription": "Ankyr C++20 language skill and glob rule.",
+        "longDescription": "Ankyr C++20 language skill and glob rule. Install with the Ankyr core plugin.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

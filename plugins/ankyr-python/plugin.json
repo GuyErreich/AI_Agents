@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-python",
+  "version": "1.16.2-rc",
+  "description": "Ankyr Python 3.12+ language skill and glob rule. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "python",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Python",
+        "shortDescription": "Ankyr Python language skill and glob rule.",
+        "longDescription": "Ankyr Python 3.12+ language skill and glob rule. Install with the Ankyr core plugin.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

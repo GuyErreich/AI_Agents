@@ -29,7 +29,7 @@ from typing import Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _types import HookEvent, JsonObject, as_int, as_json, as_list, as_str  # noqa: E402
+from _types import HookEvent, JsonObject, as_int, as_json, as_list, as_object, as_str  # noqa: E402
 from _loop_state import emit, now_iso, read_stdin_json, repo_root  # noqa: E402
 
 Ecosystem = Literal["npm", "uv"]
@@ -313,8 +313,42 @@ def handle_stop(event: HookEvent) -> str | None:
     return FOLLOWUP_NPM if ecosystem == "npm" else FOLLOWUP_UV
 
 
+def _native_after_tool(event: HookEvent) -> None:
+    tool_input = as_object(event.get("tool_input"))
+    name = event.get("tool_name")
+    if name == "Bash":
+        response = event.get("tool_response")
+        output = as_str(response)
+        if isinstance(response, dict):
+            output = "\n".join(
+                as_str(response.get(key)) for key in ("stdout", "stderr")
+            )
+        handle_after_shell(
+            {"command": as_str(tool_input.get("command")), "output": output}
+        )
+    elif name == "apply_patch":
+        command = as_str(tool_input.get("command"))
+        for file_path in re.findall(
+            r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$",
+            command,
+            flags=re.MULTILINE,
+        ):
+            handle_after_file_edit({"file_path": file_path})
+    elif name in ("Edit", "Write"):
+        handle_after_file_edit({"file_path": as_str(tool_input.get("file_path"))})
+
+
 def dispatch(event: HookEvent) -> JsonObject:
     """Route by hook payload shape; always return a JSON-serializable object."""
+    kind = event.get("hook_event_name")
+    if kind == "PostToolUse":
+        _native_after_tool(event)
+        return {}
+    if kind == "Stop":
+        if event.get("stop_hook_active"):
+            return {}
+        reason = handle_stop({"status": "completed", "loop_count": 0})
+        return {"decision": "block", "reason": reason} if reason else {}
     if "file_path" in event and "edits" in event:
         handle_after_file_edit(event)
         return {}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-web",
+  "version": "1.16.2-rc",
+  "description": "Ankyr UI, UX, React, and Three.js skills plus web glob rules. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "react",
+    "threejs",
+    "ui",
+    "ux",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Web",
+        "shortDescription": "Ankyr UI, UX, React, and Three.js skills plus web glob rules.",
+        "longDescription": "Ankyr UI, UX, React, and Three.js skills plus web glob rules. Install with the Ankyr core plugin.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

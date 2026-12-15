@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
+import build_harness
 import validate_plugin as vp
 
 validate_plugin = vp
@@ -392,3 +395,229 @@ def test_cross_plugin_invalid_baseline_reports_error(tmp_path: Path) -> None:
         baseline_path=bad,
     )
     assert any("positive integer" in err for err in errors2)
+
+
+def test_generated_tree_has_no_drift() -> None:
+    """Committed manifests and Claude rules match the neutral tree."""
+    errors: list[str] = []
+    validate_plugin.check_generated_drift(errors)
+    assert errors == []
+
+
+def test_generated_drift_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A stale generated file becomes a validation error."""
+    stale = tmp_path / "stale.json"
+    monkeypatch.setattr(build_harness, "check_outputs", lambda outputs: [stale])
+    errors: list[str] = []
+    validate_plugin.check_generated_drift(errors)
+    assert any("generated file is stale" in err for err in errors)
+    assert any(str(stale) in err for err in errors)
+
+
+def test_claude_manifest_reports_missing_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = tmp_path / "plugins" / "demo"
+    (plugin / ".claude-plugin").mkdir(parents=True)
+    (plugin / ".claude-plugin" / "plugin.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "version": "1.0.0",
+                "agents": ["./claude-agents/missing.md"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_claude_manifest(plugin, errors)
+
+    assert any("agent path not found" in err for err in errors)
+
+
+def test_claude_marketplace_requires_existing_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "owner": {"name": "Tester"},
+                "plugins": [
+                    {"name": "here", "source": "./plugins/here"},
+                    {"name": "gone", "source": "./plugins/gone"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "plugins" / "here").mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+
+    errors: list[str] = []
+    validate_plugin.check_claude_marketplace(errors)
+
+    assert len(errors) == 1
+    assert "source not found: ./plugins/gone" in errors[0]
+
+
+def test_codex_manifest_reports_missing_hooks_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = tmp_path / "plugins" / "demo"
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.json").write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "version": "1.0.0",
+                "extensions": {"com.openai": {"hooks": "./.codex-plugin/hooks.json"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_codex_manifest(plugin, errors)
+
+    assert any("hooks path not found" in err for err in errors)
+
+
+def test_codex_marketplace_requires_existing_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marketplace = tmp_path / ".agents" / "plugins" / "marketplace.json"
+    marketplace.parent.mkdir(parents=True)
+    marketplace.write_text(
+        json.dumps(
+            {
+                "name": "demo",
+                "plugins": [
+                    {
+                        "name": "here",
+                        "source": {"source": "local", "path": "./plugins/here"},
+                        "policy": {"installation": "AVAILABLE"},
+                    },
+                    {
+                        "name": "gone",
+                        "source": {"source": "local", "path": "./plugins/gone"},
+                        "policy": {"installation": "AVAILABLE"},
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "plugins" / "here").mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+
+    errors: list[str] = []
+    validate_plugin.check_codex_marketplace(errors)
+
+    assert len(errors) == 1
+    assert "source.path not found: ./plugins/gone" in errors[0]
+
+
+def _write_opencode_package(
+    tmp_path: Path,
+    *,
+    name: str = "opencode-demo",
+    version: str = "1.0.0",
+    exports: object = {".": "./index.ts"},
+    with_index: bool = True,
+    with_hooks: bool = False,
+) -> Path:
+    package_dir = tmp_path / "dist" / "opencode" / "demo"
+    package_dir.mkdir(parents=True)
+    (package_dir / "package.json").write_text(
+        json.dumps({"name": name, "version": version, "exports": exports}),
+        encoding="utf-8",
+    )
+    if with_index:
+        (package_dir / "index.ts").write_text(
+            "export default Plugin.define({})\n", encoding="utf-8"
+        )
+    if with_hooks:
+        (package_dir / "hooks").mkdir()
+        (package_dir / "hooks" / "run-python.sh").write_text(
+            "#!/bin/sh\n", encoding="utf-8"
+        )
+    return tmp_path / "plugins" / "demo"
+
+
+def test_opencode_package_accepts_generated_shape(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _write_opencode_package(tmp_path)
+    plugin.mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_opencode_package(plugin, errors)
+
+    assert errors == []
+
+
+def test_opencode_package_reports_wrong_name_and_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _write_opencode_package(tmp_path, name="demo", version="0.0.1")
+    plugin.mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_opencode_package(plugin, errors)
+
+    assert any("name must be opencode-demo" in err for err in errors)
+    assert any("version must be 1.0.0" in err for err in errors)
+
+
+def test_opencode_package_reports_missing_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _write_opencode_package(tmp_path, with_index=False)
+    plugin.mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_opencode_package(plugin, errors)
+
+    assert any("generated entry point missing" in err for err in errors)
+
+
+def test_opencode_package_reports_bad_exports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _write_opencode_package(tmp_path, exports={".": "./main.ts"})
+    plugin.mkdir(parents=True)
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_opencode_package(plugin, errors)
+
+    assert any("exports['.'] must be ./index.ts" in err for err in errors)
+
+
+def test_opencode_package_reports_missing_hook_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plugin = _write_opencode_package(tmp_path)
+    (plugin / "hooks").mkdir(parents=True)
+    (plugin / "hooks" / "hooks.yaml").write_text("version: 1\n", encoding="utf-8")
+    monkeypatch.setattr(validate_plugin, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(validate_plugin, "_pyproject_version", lambda: "1.0.0")
+
+    errors: list[str] = []
+    validate_plugin.check_opencode_package(plugin, errors)
+
+    assert any("bundled hook runner missing" in err for err in errors)

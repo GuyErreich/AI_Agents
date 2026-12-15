@@ -8,7 +8,8 @@ suffixes:
 promotions:
   - from_branch: dev
     to_branch: staging
-    auto_promote: true
+    # The promotion workflow prepares and verifies the destination tree.
+    auto_promote: false
   - from_branch: staging
     to_branch: main
     auto_promote: false
@@ -27,20 +28,9 @@ release:
 bump:
   mode: classic
 
+# Provider manifests get their version from release generation.
 version_files:
   - "pyproject.toml"
-  - "plugins/ankyr/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-review/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-git/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-authoring/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-python/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-node/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-web/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-designer/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-writing/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-cpp/.cursor-plugin/plugin.json"
-  - "plugins/ankyr-unreal/.cursor-plugin/plugin.json"
-  - ".cursor-plugin/marketplace.json"
 
 commit_groups:
   summary_mode: header_only

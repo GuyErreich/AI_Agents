@@ -1,0 +1,19 @@
+{
+  "name": "ankyr-node",
+  "displayName": "Ankyr Node",
+  "version": "1.16.2-rc",
+  "description": "Ankyr TypeScript/JavaScript language skill and glob rule. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "typescript",
+    "javascript",
+    "ankyr"
+  ]
+}

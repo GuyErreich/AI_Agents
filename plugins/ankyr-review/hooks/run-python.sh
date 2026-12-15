@@ -5,7 +5,7 @@
 
 # Interpreter resolver for review-loop Python hooks.
 # Works as a project hook (cwd = repo) or user hook (cwd = ~/.cursor/).
-# Always exits 0 with valid JSON so failClosed only fires on genuine crashes.
+# Preserves native PreToolUse blocking when a required guard cannot run.
 set -eu
 
 case "$0" in
@@ -101,9 +101,24 @@ ALERT_MARKER="$STATE_DIR/.toolchain-alert"
 
 degraded_default() {
   case "$SCRIPT_NAME" in
-    review_loop_budget.py) printf '%s\n' '{"permission":"allow"}' ;;
+    review_loop_budget.py)
+      if [[ "$INPUT" =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"PreToolUse\" ]]; then
+        if [[ "$INPUT" =~ \"(subagent_type|agent_type)\"[[:space:]]*:[[:space:]]*\"(ankyr-review:)?pr-(reviewer|fixer)\" ]]; then
+          printf '%s\n' 'Ankyr could not check the review-loop subagent budget.' >&2
+          exit 2
+        fi
+        return 0
+      fi
+      printf '%s\n' '{"permission":"allow"}'
+      ;;
     review_loop_round.py) printf '%s\n' '{}' ;;
-    review_loop_git_guard.py) printf '%s\n' '{"permission":"ask","user_message":"Review-loop hooks degraded (no usable Python). Approve shell commands carefully."}' ;;
+    review_loop_git_guard.py)
+      if [[ "$INPUT" =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"PreToolUse\" ]]; then
+        printf '%s\n' 'Ankyr could not run the review-loop git guard.' >&2
+        exit 2
+      fi
+      printf '%s\n' '{"permission":"ask","user_message":"Review-loop hooks degraded (no usable Python). Approve shell commands carefully."}'
+      ;;
     npm_dep_gate.py) printf '%s\n' '{}' ;;
     *) printf '%s\n' '{"permission":"allow"}' ;;
   esac

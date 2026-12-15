@@ -38,6 +38,11 @@ jobs:
           persist-credentials: false
           ref: ${{ github.ref }}
 
+      - name: Verify tag is on staging
+        run: |
+          git fetch origin refs/heads/staging
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+
       - name: Get GitHub App Token
         uses: ./.github/actions/app-authentication
         id: app-token

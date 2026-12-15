@@ -1,0 +1,64 @@
+{
+  "name": "ankyr",
+  "description": "Ankyr — portable agent skills, rules, subagents, and review-loop hooks for Cursor, Claude Code, Codex, and other harnesses. Project standards first; plugin defaults as fallback.",
+  "owner": {
+    "name": "Guy Erreich"
+  },
+  "plugins": [
+    {
+      "name": "ankyr",
+      "source": "./plugins/ankyr",
+      "description": "Ankyr core: engineering and hierarchy defaults, quality skills, and always-on consent/review floor rules."
+    },
+    {
+      "name": "ankyr-review",
+      "source": "./plugins/ankyr-review",
+      "description": "Ankyr review: reviewer, PR resolver, improve-code, review loops, subagents, and hooks."
+    },
+    {
+      "name": "ankyr-git",
+      "source": "./plugins/ankyr-git",
+      "description": "Ankyr git milestones: worktree, commit, issue, PR, PR clearance, push, and release workflows, plus pr-splitter subagent."
+    },
+    {
+      "name": "ankyr-authoring",
+      "source": "./plugins/ankyr-authoring",
+      "description": "Ankyr authoring: agent-library hierarchy and improvement protocol."
+    },
+    {
+      "name": "ankyr-python",
+      "source": "./plugins/ankyr-python",
+      "description": "Ankyr Python language skill and glob rule."
+    },
+    {
+      "name": "ankyr-node",
+      "source": "./plugins/ankyr-node",
+      "description": "Ankyr TypeScript/JavaScript language skill and glob rule."
+    },
+    {
+      "name": "ankyr-web",
+      "source": "./plugins/ankyr-web",
+      "description": "Ankyr UI, UX, React, and Three.js skills plus web glob rules."
+    },
+    {
+      "name": "ankyr-designer",
+      "source": "./plugins/ankyr-designer",
+      "description": "Ankyr designer: UI/UX planning with user approach, reasoned hierarchy, and literal screen pictures."
+    },
+    {
+      "name": "ankyr-writing",
+      "source": "./plugins/ankyr-writing",
+      "description": "Ankyr writing: bottom-line-first EPIC, MECE, ASD-STE100 plain English, and medium-aware visuals for replies, messages, commits, PRs, and docs."
+    },
+    {
+      "name": "ankyr-cpp",
+      "source": "./plugins/ankyr-cpp",
+      "description": "Ankyr C++20 language skill and glob rule."
+    },
+    {
+      "name": "ankyr-unreal",
+      "source": "./plugins/ankyr-unreal",
+      "description": "Ankyr Unreal Engine 5 skill and glob rule."
+    }
+  ]
+}

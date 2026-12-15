@@ -31,14 +31,34 @@ jobs:
       - name: Sync dev dependencies
         run: uv sync --group dev
 
+      - name: Require source-only dev checkouts
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+        run: ./ankyr build --check-source
+
+      - name: Check committed provider files
+        if: >-
+          github.ref == 'refs/heads/staging' || github.base_ref == 'staging' ||
+          github.ref == 'refs/heads/main' || github.base_ref == 'main'
+        run: ./ankyr build --check
+
+      - name: Generate provider files and coverage
+        run: ./ankyr build --prune --report "$RUNNER_TEMP/ankyr-coverage.json"
+
+      - name: Upload provider coverage
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ankyr-provider-coverage
+          path: ${{ runner.temp }}/ankyr-coverage.json
+
       - name: Dependency audit
         run: uv audit --frozen
 
       - name: Ruff lint
-        run: uv run ruff check plugins/ankyr-review/hooks scripts
+        run: uv run ruff check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Ruff format
-        run: uv run ruff format --check plugins/ankyr-review/hooks scripts
+        run: uv run ruff format --check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Type check (ty)
         run: >-

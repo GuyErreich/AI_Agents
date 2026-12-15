@@ -57,6 +57,19 @@ runs:
         echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
         echo "Created $ASSET"
 
+    - name: Set up Python and uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        python-version: "3.12"
+
+    - name: Build multi-harness release assets
+      shell: bash
+      env:
+        TAG: ${{ steps.details.outputs.tag }}
+      run: |
+        uv run --locked python scripts/build_release_bundle.py \
+          --ref HEAD --expect-version "$TAG" --out "$RUNNER_TEMP/ankyr-assets"
+
     - name: Create GitHub Release
       shell: bash
       env:
@@ -76,12 +89,12 @@ runs:
           NOTES_ARG=(--generate-notes)
         fi
 
-        ASSET_ARG=()
+        ASSET_ARG=("$RUNNER_TEMP/ankyr-assets/"*)
         if [ -n "$ASSET" ] && [ -f "$ASSET" ]; then
-          ASSET_ARG=("$ASSET")
+          ASSET_ARG+=("$ASSET")
         fi
 
-        gh release create "$TAG" \
+        gh release create "$TAG" --verify-tag \
           "${NOTES_ARG[@]}" \
           "${ASSET_ARG[@]}" \
           --prerelease="$PRERELEASE" \
