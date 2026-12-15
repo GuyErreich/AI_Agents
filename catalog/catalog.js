@@ -319,7 +319,9 @@
     panelBody.textContent = "";
     var setup = detail.querySelector(".plugin-setup");
     if (setup) {
-      panelBody.appendChild(setup.cloneNode(true));
+      var setupClone = setup.cloneNode(true);
+      setupClone.open = false;
+      panelBody.appendChild(setupClone);
     }
     Array.prototype.forEach.call(
       detail.querySelectorAll(".kind-group"),

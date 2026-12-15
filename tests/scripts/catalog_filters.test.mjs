@@ -360,11 +360,18 @@ const reviewDetail = detail(
   ],
 );
 
-const reviewSetup = el("section", { className: "plugin-setup" });
-reviewSetup.appendChild(el("a", {
+const reviewSetup = el("details", { className: "plugin-setup" });
+reviewSetup.appendChild(el("summary", {
+  className: "setup-toggle",
+  text: "Install this plugin",
+}));
+const reviewMethods = el("div", { className: "setup-methods" });
+reviewMethods.appendChild(el("a", {
+  className: "setup-method",
   attrs: { href: "https://example.invalid/setup#claude" },
   text: "Claude Code",
 }));
+reviewSetup.appendChild(reviewMethods);
 reviewDetail.appendChild(reviewSetup);
 
 const dialog = el("dialog", { id: "panel" });
@@ -577,6 +584,21 @@ assert(
     "https://example.invalid/setup#claude",
   "opening a plugin panel should preserve its setup link",
 );
+const panelSetup = panelBody.querySelector(".plugin-setup");
+assert(
+  panelSetup.tagName === "DETAILS",
+  "setup methods should sit in a details disclosure",
+);
+assert(
+  !panelSetup.open,
+  "setup methods must stay hidden until the install toggle is clicked",
+);
+assert(
+  panelBody.querySelector(".setup-toggle").textContent === "Install this plugin",
+  "the disclosure toggle should invite the install click",
+);
+// The harness has no native summary toggle, so open it the way a click would.
+panelSetup.open = true;
 assert(!panelKinds.hidden, "several kinds should show the tabs");
 assert(
   visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
@@ -598,6 +620,10 @@ reviewCard.querySelector(".card").dispatch("click");
 assert(
   shownGroups().join(",") === "skills,hooks,scripts",
   `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
+);
+assert(
+  !panelBody.querySelector(".plugin-setup").open,
+  "reopening the window should collapse the setup methods again",
 );
 
 coreCard.querySelector(".card").dispatch("click");

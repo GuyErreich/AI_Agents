@@ -461,8 +461,10 @@ def _render_setup(plugin: Plugin) -> str:
         else ""
     )
     return (
-        '<section class="plugin-setup"><h3>Set up this plugin</h3>'
-        f'{dependencies}<div class="setup-methods">{items}</div></section>'
+        '<details class="plugin-setup">'
+        '<summary class="setup-toggle"><span>Install this plugin</span>'
+        '<span class="setup-toggle-arrow" aria-hidden="true">›</span></summary>'
+        f'{dependencies}<div class="setup-methods">{items}</div></details>'
     )
 
 

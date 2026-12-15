@@ -500,7 +500,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     catalog = bc.load_catalog(root, "staging")
     details = bc.render_fragments(catalog)["plugins"]
-    assert 'class="plugin-setup"' in details
+    assert '<details class="plugin-setup">' in details
+    assert '<details class="plugin-setup" open>' not in details
+    assert '<summary class="setup-toggle"><span>Install this plugin</span>' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
     assert 'class="setup-method" href="' in details
     assert '<span class="setup-method-name">Cursor</span>' in details
