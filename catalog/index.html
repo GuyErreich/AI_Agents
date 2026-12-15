@@ -25,8 +25,7 @@
 </div>
 <p class="lede">Portable agent plugins. A project's own standards win; Ankyr is the fallback.</p>
 <p class="masthead-actions">
-<button class="button-primary" type="button" id="add-marketplace"
-data-repo="https://github.com/GuyErreich/AI_Agents">Add Cursor marketplace</button>
+<button class="button-primary" type="button" id="add-marketplace">Add marketplace</button>
 </p>
 </header>
 
@@ -100,22 +99,17 @@ placeholder="Search plugins and what they ship">
 <p class="install-status" id="install-status" aria-live="polite"></p>
 </div>
 <div class="install-body">
+<details class="install-option" open>
+<summary>Cursor</summary>
 <ol class="install-steps">
-<li>Open Cursor <strong>Dashboard → Settings → Plugins</strong>.</li>
-<li>Under <strong>Team Marketplaces</strong>, choose <strong>Import from Repo</strong>.</li>
-<li>Paste the repo URL. Cursor clones <code>main</code> (also from staging and
-dev catalog pages).</li>
-<li>Enable <strong>Auto Refresh</strong>, mark <strong>Ankyr</strong> required,
-then save.</li>
+<li>Open <strong>Dashboard → Settings → Plugins → Team Marketplaces → Import from Repo</strong>.</li>
+<li>Paste the URL below, then enable the plugins you want.</li>
+<li>The team marketplace imports <code>main</code>. For staging, use <a href="https://github.com/GuyErreich/AI_Agents/tree/staging#install-in-cursor">local plugin setup</a>.</li>
 </ol>
-<p class="install-repo">
-<span class="install-repo-label">Repo URL</span>
-<code id="install-repo-url">https://github.com/GuyErreich/AI_Agents</code>
-</p>
-<p class="install-docs">
-<a href="https://cursor.com/docs/plugins" rel="noopener noreferrer"
-target="_blank">Cursor plugins docs</a>
-</p>
+<pre class="install-repo"><code id="install-cursor">https://github.com/GuyErreich/AI_Agents</code></pre>
+<button class="button-primary install-copy" type="button" data-copy="install-cursor">Copy repo URL</button>
+</details>
+<!-- catalog:marketplaces -->
 </div>
 </dialog>
 

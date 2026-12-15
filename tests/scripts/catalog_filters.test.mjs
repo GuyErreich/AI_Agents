@@ -360,6 +360,13 @@ const reviewDetail = detail(
   ],
 );
 
+const reviewSetup = el("section", { className: "plugin-setup" });
+reviewSetup.appendChild(el("a", {
+  attrs: { href: "https://example.invalid/setup#claude" },
+  text: "Claude Code",
+}));
+reviewDetail.appendChild(reviewSetup);
+
 const dialog = el("dialog", { id: "panel" });
 const closeButton = el("button", { id: "panel-close" });
 const panelTitle = el("h2", { id: "panel-title" });
@@ -536,6 +543,11 @@ assert(
   panelSource.getAttribute("href") === "https://example.invalid/ankyr-review",
   "source link should follow the plugin",
 );
+assert(
+  panelBody.querySelector(".plugin-setup a").getAttribute("href") ===
+    "https://example.invalid/setup#claude",
+  "opening a plugin panel should preserve its setup link",
+);
 assert(!panelKinds.hidden, "several kinds should show the tabs");
 assert(
   visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
@@ -558,5 +570,8 @@ assert(
   shownGroups().join(",") === "skills,hooks,scripts",
   `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
 );
+
+coreCard.querySelector(".card").dispatch("click");
+assert(!panelBody.querySelector(".plugin-setup"), "setup must follow the active plugin");
 
 console.log("catalog filters ok");
