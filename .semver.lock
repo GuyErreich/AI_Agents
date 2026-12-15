@@ -1,6 +1,6 @@
-version: 1.16.2-rc
+version: 1.16.4-rc
 source_branch: dev
 target_branch: staging
-target_base_sha: 0bdf70a373fbf1bd2f1f5153d11fedce2f80375f
+target_base_sha: 5b008a81f40012173eac547605750d10cf94eb7c
 finalized: true
 managed_by: auto-semver

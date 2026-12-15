@@ -293,37 +293,34 @@ dialog:focus-visible {
   line-height: 1.45;
 }
 
+.install-option + .install-option {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.install-option summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.install-option summary + * {
+  margin-top: 0.75rem;
+}
+
 .install-repo {
-  margin: 1.25rem 0 0;
-  padding: 0.85rem 1rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--panel);
-}
-
-.install-repo-label {
-  display: block;
-  margin-bottom: 0.35rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.install-repo code {
-  display: block;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.875rem;
   user-select: all;
 }
 
-.install-docs {
-  margin: 1rem 0 0;
-  font-size: 0.875rem;
-}
-
-.install-docs a { color: var(--fg); }
+.install-copy { margin-bottom: 0.25rem; }
 
 /* Tags: one colour per shelf, text always spelled out. */
 
@@ -685,6 +682,8 @@ html.js .details { display: none; }
   overflow-wrap: anywhere;
 }
 
+.supply-name a { color: inherit; }
+
 .supply-name code {
   font-size: 0.95em;
   font-weight: 650;
@@ -797,6 +796,15 @@ code {
 }
 
 .panel-body .kind-group:first-child h3 { margin-top: 1.25rem; }
+
+.plugin-setup ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.plugin-setup li + li { margin-top: 0.25rem; }
+.plugin-setup a { color: inherit; }
 
 .panel-foot {
   flex: none;

@@ -1,10 +1,9 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-## [1.16.2-rc] - 15-12-2026
+## [1.16.4-rc] - 15-12-2026
 
 ### Features & Enhancements
-- add a catalog button that starts the marketplace import (#178)
 - add the multi-harness generator foundation (#184)
 - add skills-only installer with manifest, check, remove, restore (#187)
 - generate Claude Code manifests, hooks, agents, and rules (#188)
@@ -18,6 +17,8 @@ All notable changes to this project will be documented in this file.
 ### Bug Fixes & Resolutions
 - build the plugin catalog from neutral metadata (#186)
 - skip Auto SemVer on intermediate stack branches (#198)
+- show marketplace options and skill links (#200)
+- collapse the Dev marketplace setup (#202)
 
 ## License
 This project is licensed under the MIT License.
