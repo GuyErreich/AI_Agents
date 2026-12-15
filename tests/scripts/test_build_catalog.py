@@ -399,13 +399,22 @@ def test_marketplace_commands_select_the_release_channel(
     assert f"codex plugin marketplace add GuyErreich/AI_Agents --ref {ref}" in fragment
     assert 'data-copy="install-claude"' in fragment
     assert 'data-copy="install-codex"' in fragment
+    assert 'data-copy="install-dev"' not in fragment
 
 
 def test_dev_marketplace_commands_generate_local_outputs() -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, "dev")["marketplaces"]
-    assert "git clone --branch dev" in fragment
-    assert "./ankyr-dev/ankyr build --prune" in fragment
+    providers, dev_setup = fragment.split(
+        '<details class="install-option"><summary>Dev marketplace setup</summary>',
+        1,
+    )
+    assert "<summary>Claude Code</summary>" in providers
+    assert "<summary>Codex</summary>" in providers
+    assert "git clone --branch dev" not in providers
+    assert "git clone --branch dev" in dev_setup
+    assert "./ankyr-dev/ankyr build --prune" in dev_setup
+    assert dev_setup.rstrip().endswith("</details>")
     assert "claude plugin marketplace add ./ankyr-dev" in fragment
     assert "codex plugin marketplace add ./ankyr-dev" in fragment
 
