@@ -391,14 +391,18 @@ def test_channels_fragment_links_with_depth_prefixes() -> None:
 def test_marketplaces_offer_three_collapsed_methods(channel: str, ref: str) -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, channel)["marketplaces"]
-    providers = fragment.split('<details class="install-option">')[1:]
+    choices, *providers = fragment.split('<div class="install-methods"')
     assert len(providers) == 3
     for provider, (name, target) in zip(
         providers,
         (("Cursor", "cursor"), ("Claude Code", "claude"), ("Codex", "codex")),
         strict=True,
     ):
-        assert provider.startswith(f"<summary>{name}</summary>")
+        hidden = "" if target == "cursor" else " hidden"
+        checked = " checked" if target == "cursor" else ""
+        assert provider.startswith(f' id="install-{target}-methods"{hidden}>')
+        assert f'aria-controls="install-{target}-methods"{checked}>' in choices
+        assert f"<span>{name}</span>" in choices
         assert provider.count('<details class="install-method">') == 3
         assert not re.search(r"<details[^>]*\bopen\b", provider)
         for method in ("plugin", "prompt", "cli"):

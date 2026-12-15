@@ -74,7 +74,8 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 main:focus-visible,
-dialog:focus-visible {
+dialog:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -231,9 +232,9 @@ dialog:focus-visible {
 }
 
 .install {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(36rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
-  max-height: min(36rem, calc(100dvh - 2rem));
+  max-height: min(42rem, calc(100dvh - 2rem));
   margin: auto;
   padding: 0;
   border: 1px solid var(--line);
@@ -273,6 +274,8 @@ dialog:focus-visible {
   line-height: 1.3;
 }
 
+.install-status:empty { display: none; }
+
 .install-status {
   margin: 0.65rem 0 0;
   min-height: 1.25rem;
@@ -285,45 +288,139 @@ dialog:focus-visible {
   overflow: auto;
 }
 
-.install-option + .install-option {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line-soft);
+.install-providers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+  padding: 0.25rem;
+  border: 1px solid var(--supply-line);
+  border-radius: 0.8rem;
+  background: var(--panel);
 }
 
-.install-option summary {
-  cursor: pointer;
+.install-provider { position: relative; }
+
+.install-provider span {
+  display: grid;
+  min-height: 2.5rem;
+  place-items: center;
+  padding: 0.25rem;
+  border-radius: 0.55rem;
+  color: var(--muted);
+  font-size: 0.875rem;
   font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.install-provider:hover span { color: var(--fg); }
+
+.install-provider input:checked + span {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.install-provider input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.install-methods {
+  display: grid;
+  gap: 0.6rem;
 }
 
 .install-method {
-  margin: 0.65rem 0 0 0.875rem;
+  border: 1px solid var(--supply-line);
+  border-radius: 0.85rem;
+  background: var(--panel);
 }
 
-.install-method summary {
-  font-weight: 400;
+.install-method[open] { border-color: var(--accent); }
+
+.install-method-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  cursor: pointer;
 }
 
-.install-method p {
+.install-method-heading::-webkit-details-marker { display: none; }
+.install-method-heading::marker { content: ""; }
+.install-method-heading:hover { background: var(--bg); }
+
+.install-method-heading strong,
+.install-method-heading small { display: block; }
+
+.install-method-heading small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.install-method-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.6rem;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font: 650 1rem ui-monospace, monospace;
+}
+
+.install-method-chevron {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.2rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.install-method[open] .install-method-chevron { transform: rotate(225deg); }
+
+.install-method-content {
+  padding: 0.125rem 0.85rem 0.85rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.install-method-content p {
   margin: 0.65rem 0 0;
   font-size: 0.875rem;
 }
 
-.install-method a { color: inherit; }
+.install-method-content a { color: var(--accent); }
 
 .install-repo {
   margin: 0.75rem 0;
   padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--panel);
+  border: 1px solid var(--supply-line);
+  border-radius: 0.6rem;
+  background: var(--bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 0.875rem;
   user-select: all;
 }
 
-.install-copy { margin-bottom: 0.25rem; }
+.install-copy {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--supply-line);
+  border-radius: 0.55rem;
+  background: var(--raised);
+  color: var(--fg);
+  font: 600 0.8125rem/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.install-copy:hover { border-color: var(--accent); }
 
 /* Tags: one colour per shelf, text always spelled out. */
 
