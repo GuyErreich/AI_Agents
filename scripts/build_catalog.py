@@ -516,18 +516,22 @@ def _render_marketplaces(channel: str) -> str:
     repository = "GuyErreich/AI_Agents"
     ref = "main" if channel == "production" else channel
     dev_setup = ""
+    prerequisite = ""
     if channel == "dev":
         commands = (
             f"git clone --branch dev https://github.com/{repository} ankyr-dev",
             "./ankyr-dev/ankyr build --prune",
         )
+        prerequisite = "<p>Run the Dev marketplace setup below first.</p>\n"
         dev_setup = (
-            "<p>For Claude Code and Codex on Dev, build the local marketplace.</p>\n"
+            '\n<details class="install-option">'
+            "<summary>Dev marketplace setup</summary>\n"
+            "<p>Build once for Claude Code and Codex.</p>\n"
             '<pre class="install-repo"><code id="install-dev">'
             + _e("\n".join(commands))
             + "</code></pre>\n"
             '<button class="button-primary install-copy" type="button" '
-            'data-copy="install-dev">Copy dev setup</button>\n'
+            'data-copy="install-dev">Copy dev setup</button>\n</details>'
         )
         claude = "claude plugin marketplace add ./ankyr-dev"
         codex = "codex plugin marketplace add ./ankyr-dev"
@@ -535,8 +539,9 @@ def _render_marketplaces(channel: str) -> str:
         claude = f"claude plugin marketplace add {repository}#{ref}"
         codex = f"codex plugin marketplace add {repository} --ref {ref}"
 
-    return dev_setup + "\n".join(
+    providers = "\n".join(
         f'<details class="install-option"><summary>{label}</summary>\n'
+        f"{prerequisite}"
         f'<pre class="install-repo"><code id="install-{provider}">'
         f"{_e(command)}</code></pre>\n"
         '<button class="button-primary install-copy" type="button" '
@@ -549,6 +554,7 @@ def _render_marketplaces(channel: str) -> str:
             ("codex", "Codex", codex, "install-in-codex"),
         )
     )
+    return providers + dev_setup
 
 
 def render_fragments(
