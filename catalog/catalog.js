@@ -48,6 +48,16 @@
 
   if (addMarketplace && installDialog) {
     addMarketplace.addEventListener("click", openInstall);
+    var providerChoices = installDialog.querySelectorAll('input[name="install-provider"]');
+    providerChoices.forEach(function (choice) {
+      choice.addEventListener("change", function () {
+        providerChoices.forEach(function (provider) {
+          var methods = document.getElementById(provider.getAttribute("aria-controls"));
+          methods.hidden = !provider.checked;
+        });
+        installStatus.textContent = "";
+      });
+    });
     installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", copyInstallText);
     });

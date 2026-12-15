@@ -513,15 +513,24 @@ def _render_channels(channel: str) -> str:
 
 
 def _render_install_method(
-    key: str, title: str, content: str, copy_label: str, note: str = ""
+    key: str,
+    title: str,
+    description: str,
+    icon: str,
+    content: str,
+    copy_label: str,
+    note: str = "",
 ) -> str:
     return (
-        f'<details class="install-method"><summary>{_e(title)}</summary>\n'
-        f"{note}"
+        '<details class="install-method"><summary class="install-method-heading">\n'
+        f'<span class="install-method-icon" aria-hidden="true">{_e(icon)}</span>'
+        f"<span><strong>{_e(title)}</strong><small>{_e(description)}</small></span>"
+        '<span class="install-method-chevron" aria-hidden="true"></span></summary>\n'
+        f'<div class="install-method-content">{note}'
         f'<pre class="install-repo"><code id="install-{key}">'
         f"{_e(content)}</code></pre>\n"
-        '<button class="button-primary install-copy" type="button" '
-        f'data-copy="install-{key}">{_e(copy_label)}</button>\n</details>'
+        '<button class="install-copy" type="button" '
+        f'data-copy="install-{key}">{_e(copy_label)}</button>\n</div></details>'
     )
 
 
@@ -563,6 +572,7 @@ def _render_marketplaces(channel: str) -> str:
         codex = f'{prepare} &&\ncodex plugin marketplace add "$PWD/{checkout}"'
         checkout_note = "<p>Run from a directory for local checkouts.</p>"
 
+    choices = []
     providers = []
     for target, label, native, native_note, copy_label, anchor in (
         (
@@ -583,6 +593,15 @@ def _render_marketplaces(channel: str) -> str:
         ),
         ("codex", "Codex", codex, checkout_note, "Copy command", "install-in-codex"),
     ):
+        selected = target == "cursor"
+        checked = " checked" if selected else ""
+        hidden = "" if selected else " hidden"
+        choices.append(
+            '<label class="install-provider">'
+            f'<input class="visually-hidden" type="radio" name="install-provider" '
+            f'value="{target}" aria-controls="install-{target}-methods"{checked}>'
+            f"<span>{label}</span></label>"
+        )
         readme = f"{repository_url}/blob/{ref}/README.md"
         prompt = (
             f"Set up Ankyr for {label} from {repository_url}/tree/{ref}. "
@@ -606,16 +625,25 @@ def _render_marketplaces(channel: str) -> str:
             _render_install_method(
                 f"{target}-plugin",
                 "Native plugin setup",
+                "Enable full plugins",
+                "⊞",
                 native,
                 copy_label,
                 native_note,
             ),
             _render_install_method(
-                f"{target}-prompt", "Prompt for your agent", prompt, "Copy prompt"
+                f"{target}-prompt",
+                "Prompt for your agent",
+                "Paste setup instructions into a chat",
+                "✦",
+                prompt,
+                "Copy prompt",
             ),
             _render_install_method(
                 f"{target}-cli",
                 "Ankyr CLI",
+                "Install an individual skill",
+                ">_",
                 cli,
                 "Copy command",
                 "<p>Run from your project. Replace <code>ankyr-react</code> "
@@ -623,11 +651,17 @@ def _render_marketplaces(channel: str) -> str:
             ),
         )
         providers.append(
-            f'<details class="install-option"><summary>{label}</summary>\n'
+            f'<div class="install-methods" id="install-{target}-methods"{hidden}>\n'
             + "\n".join(methods)
-            + "\n</details>"
+            + "\n</div>"
         )
-    return "\n".join(providers)
+    return (
+        '<fieldset class="install-providers">'
+        '<legend class="visually-hidden">Agent</legend>'
+        + "".join(choices)
+        + "</fieldset>\n"
+        + "\n".join(providers)
+    )
 
 
 def render_fragments(
