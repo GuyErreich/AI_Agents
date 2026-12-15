@@ -28,6 +28,9 @@
       return;
     }
     installStatus.textContent = "";
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+      method.open = false;
+    });
     installDialog.showModal();
     installClose.focus();
   }
@@ -60,6 +63,13 @@
     });
     installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", copyInstallText);
+    });
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+      method.addEventListener("toggle", function () {
+        if (method.open) {
+          installStatus.textContent = "";
+        }
+      });
     });
     if (installClose) {
       installClose.addEventListener("click", requestInstallClose);
