@@ -7,7 +7,6 @@
   var installDialog = document.getElementById("install");
   var installClose = document.getElementById("install-close");
   var installStatus = document.getElementById("install-status");
-  var installRepoUrl = document.getElementById("install-repo-url");
   var installClosing = false;
 
   function requestInstallClose() {
@@ -28,41 +27,30 @@
     if (!addMarketplace || !installDialog) {
       return;
     }
-    var repo = addMarketplace.getAttribute("data-repo") || "";
-    if (installRepoUrl) {
-      installRepoUrl.textContent = repo;
+    installStatus.textContent = "";
+    installDialog.showModal();
+    installClose.focus();
+  }
+
+  function copyInstallText(event) {
+    var code = document.getElementById(event.currentTarget.getAttribute("data-copy"));
+    function showCopyFallback() {
+      installStatus.textContent = "Select the text and copy it manually.";
     }
-    if (installStatus) {
-      installStatus.textContent = "Copying repo URL…";
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      showCopyFallback();
+      return;
     }
-    if (!installDialog.open) {
-      installDialog.showModal();
-    }
-    if (installClose) {
-      installClose.focus();
-    }
-    if (repo && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(repo).then(
-        function () {
-          if (installStatus) {
-            installStatus.textContent = "Repo URL copied. Paste it in Import from Repo.";
-          }
-        },
-        function () {
-          if (installStatus) {
-            installStatus.textContent =
-              "Copy failed. Select the repo URL below and copy it.";
-          }
-        }
-      );
-    } else if (installStatus) {
-      installStatus.textContent =
-        "Select the repo URL below and copy it, then paste in Import from Repo.";
-    }
+    navigator.clipboard.writeText(code.textContent).then(function () {
+      installStatus.textContent = "Copied to clipboard.";
+    }, showCopyFallback);
   }
 
   if (addMarketplace && installDialog) {
     addMarketplace.addEventListener("click", openInstall);
+    installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
+      button.addEventListener("click", copyInstallText);
+    });
     if (installClose) {
       installClose.addEventListener("click", requestInstallClose);
     }
@@ -309,6 +297,10 @@
       }
     }
     panelBody.textContent = "";
+    var setup = detail.querySelector(".plugin-setup");
+    if (setup) {
+      panelBody.appendChild(setup.cloneNode(true));
+    }
     Array.prototype.forEach.call(
       detail.querySelectorAll(".kind-group"),
       function (group) {

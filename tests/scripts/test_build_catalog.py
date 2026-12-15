@@ -210,7 +210,13 @@ def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
     (plugin,) = catalog.plugins
     assert catalog.version == "9.9.9"
     assert plugin.display_name == "Demo Plugin"
-    assert plugin.skills == (bc.Supply("demo-skill", "Does a thing."),)
+    assert plugin.skills == (
+        bc.Supply(
+            "demo-skill",
+            "Does a thing.",
+            "https://github.com/example/repo/blob/dev/plugins/ankyr/skills/demo-skill/SKILL.md",
+        ),
+    )
     assert plugin.rules == (bc.Supply("demo-rule", "Demo rule text"),)
     assert plugin.agents == ()
     assert plugin.hooks == (bc.Supply("stop", "gate"),)
@@ -296,7 +302,7 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'src="mark.svg"' not in template
     assert 'id="panel-logo"' in template
     assert 'id="add-marketplace"' in template
-    assert 'data-repo="https://github.com/GuyErreich/AI_Agents"' in template
+    assert 'data-copy="install-cursor"' in template
     assert 'id="install"' in template
     assert "https://github.com/GuyErreich/AI_Agents" in template
     assert "Portable agent plugins." in template
@@ -319,7 +325,7 @@ def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
     with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
         bc.fill_template(
             "<!-- catalog:version -->\n<!-- catalog:channels -->\n"
-            "<!-- catalog:grid -->\n<!-- catalog:plugins -->",
+            "<!-- catalog:grid -->\n<!-- catalog:plugins -->\n<!-- catalog:marketplaces -->",
             {**fragments, "bogus": "x"},
         )
 
@@ -381,6 +387,29 @@ def test_channels_fragment_links_with_depth_prefixes() -> None:
     assert '<a href="../staging/">Staging</a>' in dev
 
 
+@pytest.mark.parametrize(
+    ("channel", "ref"), [("production", "main"), ("staging", "staging")]
+)
+def test_marketplace_commands_select_the_release_channel(
+    channel: str, ref: str
+) -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    fragment = bc.render_fragments(catalog, channel)["marketplaces"]
+    assert f"claude plugin marketplace add GuyErreich/AI_Agents#{ref}" in fragment
+    assert f"codex plugin marketplace add GuyErreich/AI_Agents --ref {ref}" in fragment
+    assert 'data-copy="install-claude"' in fragment
+    assert 'data-copy="install-codex"' in fragment
+
+
+def test_dev_marketplace_commands_generate_local_outputs() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    fragment = bc.render_fragments(catalog, "dev")["marketplaces"]
+    assert "git clone --branch dev" in fragment
+    assert "./ankyr-dev/ankyr build --prune" in fragment
+    assert "claude plugin marketplace add ./ankyr-dev" in fragment
+    assert "codex plugin marketplace add ./ankyr-dev" in fragment
+
+
 def test_build_uses_root_for_data_and_template_for_assets(
     tmp_path: Path,
 ) -> None:
@@ -429,7 +458,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     catalog = bc.load_catalog(root, "staging")
     details = bc.render_fragments(catalog)["plugins"]
+    assert 'class="plugin-setup"' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
+    assert "/blob/staging/plugins/ankyr/skills/demo-skill/SKILL.md" in details
     assert "#install-in-opencode" not in details
 
     package = root / "dist/opencode/ankyr/package.json"

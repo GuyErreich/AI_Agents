@@ -149,7 +149,7 @@ Rule files are copies, never symlinks, because Claude reads `paths` frontmatter 
 
 ### Team marketplace
 
-Add `https://github.com/GuyErreich/AI_Agents` as a Claude marketplace, then install the same plugin IDs at user or project scope. Claude keeps its own marketplace cache, so updates arrive through `/plugin update` or marketplace auto-update.
+Add `GuyErreich/AI_Agents#main` as a Claude marketplace, then install the same plugin IDs at user or project scope. Claude keeps its own marketplace cache, so updates arrive through `/plugin update` or marketplace auto-update.
 
 ## Install in Codex
 
@@ -157,7 +157,7 @@ Codex reads the portable root `plugin.json` in each plugin directory and the rep
 
 ```bash
 codex plugin marketplace add /absolute/path/to/AI_Agents
-codex plugin marketplace add GuyErreich/AI_Agents
+codex plugin marketplace add GuyErreich/AI_Agents --ref main
 codex plugin add ankyr@ankyr
 codex plugin add ankyr-review@ankyr
 ```

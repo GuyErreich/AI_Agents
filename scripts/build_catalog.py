@@ -30,6 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+from urllib.parse import quote
 
 import yaml
 
@@ -51,7 +52,13 @@ CHANNEL_LABELS: dict[str, str] = {
     "dev": "Dev",
 }
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
-PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
+PLACEHOLDERS: tuple[str, ...] = (
+    "version",
+    "channels",
+    "grid",
+    "plugins",
+    "marketplaces",
+)
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 LOGO_SCHEMES: tuple[str, ...] = ("dark", "light")
 
@@ -85,6 +92,7 @@ class Supply:
 
     name: str
     description: str
+    source_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -165,22 +173,29 @@ def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
-def _read_supply(path: Path, root: Path, *, fallback_name: str) -> Supply:
+def _read_supply(
+    path: Path, root: Path, *, fallback_name: str, source_url: str = ""
+) -> Supply:
     meta = parse_frontmatter(path.read_text(encoding="utf-8"))
     description = first_sentence(meta.get("description", ""))
     if not description:
         raise CatalogError(f"{_rel(path, root)}: missing frontmatter description")
-    return Supply(name=meta.get("name") or fallback_name, description=description)
+    return Supply(meta.get("name") or fallback_name, description, source_url)
 
 
 def _by_name(items: Sequence[Supply]) -> tuple[Supply, ...]:
     return tuple(sorted(items, key=lambda item: item.name))
 
 
-def _load_skills(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
+def _load_skills(plugin_dir: Path, root: Path, source_base: str) -> tuple[Supply, ...]:
     return _by_name(
         [
-            _read_supply(path, root, fallback_name=path.parent.name)
+            _read_supply(
+                path,
+                root,
+                fallback_name=path.parent.name,
+                source_url=f"{source_base}/{quote(_rel(path, root))}",
+            )
             for path in sorted((plugin_dir / "skills").rglob("SKILL.md"))
         ]
     )
@@ -242,7 +257,8 @@ def _load_plugin(
             f"{_rel(plugin_dir / PLUGIN_REL, root)}: name {declared!r} != {slug!r}"
         )
     repository = _text(meta.get("repository")).rstrip("/")
-    readme = f"{repository}/blob/{source_ref}/README.md"
+    source_base = f"{repository}/blob/{source_ref}"
+    readme = f"{source_base}/README.md"
     delivery = (
         (
             "Cursor",
@@ -282,7 +298,7 @@ def _load_plugin(
         description=_text(meta.get("description")),
         shelf=shelf,
         source_url=f"{repository}/tree/{source_ref}/plugins/{slug}",
-        skills=_load_skills(plugin_dir, root),
+        skills=_load_skills(plugin_dir, root, source_base),
         rules=_load_rules(plugin_dir, root),
         agents=_load_agents(plugin_dir, root),
         hooks=_load_hooks(plugin_dir, root),
@@ -389,13 +405,20 @@ def _render_grid(plugins: Sequence[Plugin]) -> str:
     return '<ul class="grid" aria-label="Plugins">\n' + "\n".join(cards) + "\n</ul>"
 
 
+def _render_supply_name(item: Supply) -> str:
+    name = f"<code>{_e(item.name)}</code>"
+    if item.source_url:
+        return f'<a href="{_e(item.source_url)}">{name}</a>'
+    return name
+
+
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     if not supplies:
         return ""
     kind = title.lower()
     rows = "\n".join(
         f'<div class="supply">'
-        f'<p class="supply-name"><code>{_e(item.name)}</code></p>'
+        f'<p class="supply-name">{_render_supply_name(item)}</p>'
         f'<p class="supply-desc">{_e(item.description)}</p>'
         f"</div>"
         for item in supplies
@@ -434,7 +457,7 @@ def _render_setup(plugin: Plugin) -> str:
         else ""
     )
     return (
-        '<section class="detail-group"><h3>Set up this plugin</h3>'
+        '<section class="plugin-setup"><h3>Set up this plugin</h3>'
         f"{dependencies}<ul>{items}</ul></section>"
     )
 
@@ -489,6 +512,45 @@ def _render_channels(channel: str) -> str:
     return '<nav class="channels" aria-label="Channel">' + "".join(parts) + "</nav>"
 
 
+def _render_marketplaces(channel: str) -> str:
+    repository = "GuyErreich/AI_Agents"
+    ref = "main" if channel == "production" else channel
+    dev_setup = ""
+    if channel == "dev":
+        commands = (
+            f"git clone --branch dev https://github.com/{repository} ankyr-dev",
+            "./ankyr-dev/ankyr build --prune",
+        )
+        dev_setup = (
+            "<p>For Claude Code and Codex on Dev, build the local marketplace.</p>\n"
+            '<pre class="install-repo"><code id="install-dev">'
+            + _e("\n".join(commands))
+            + "</code></pre>\n"
+            '<button class="button-primary install-copy" type="button" '
+            'data-copy="install-dev">Copy dev setup</button>\n'
+        )
+        claude = "claude plugin marketplace add ./ankyr-dev"
+        codex = "codex plugin marketplace add ./ankyr-dev"
+    else:
+        claude = f"claude plugin marketplace add {repository}#{ref}"
+        codex = f"codex plugin marketplace add {repository} --ref {ref}"
+
+    return dev_setup + "\n".join(
+        f'<details class="install-option"><summary>{label}</summary>\n'
+        f'<pre class="install-repo"><code id="install-{provider}">'
+        f"{_e(command)}</code></pre>\n"
+        '<button class="button-primary install-copy" type="button" '
+        f'data-copy="install-{provider}">'
+        f"Copy {label} command</button>\n"
+        f'<p><a href="https://github.com/{repository}/tree/{ref}#{anchor}">'
+        f"Install plugins in {label}</a></p>\n</details>"
+        for provider, label, command, anchor in (
+            ("claude", "Claude Code", claude, "install-in-claude-code"),
+            ("codex", "Codex", codex, "install-in-codex"),
+        )
+    )
+
+
 def render_fragments(
     catalog: Catalog, channel: str = DEFAULT_CHANNEL
 ) -> dict[str, str]:
@@ -500,6 +562,7 @@ def render_fragments(
         "channels": _render_channels(channel),
         "grid": _render_grid(catalog.plugins),
         "plugins": details,
+        "marketplaces": _render_marketplaces(channel),
     }
 
 
