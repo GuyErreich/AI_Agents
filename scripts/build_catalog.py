@@ -522,7 +522,8 @@ def _render_install_method(
     note: str = "",
 ) -> str:
     return (
-        '<details class="install-method"><summary class="install-method-heading">\n'
+        '<details class="install-method" name="install-method">'
+        '<summary class="install-method-heading">\n'
         f'<span class="install-method-icon" aria-hidden="true">{_e(icon)}</span>'
         f"<span><strong>{_e(title)}</strong><small>{_e(description)}</small></span>"
         '<span class="install-method-chevron" aria-hidden="true"></span></summary>\n'

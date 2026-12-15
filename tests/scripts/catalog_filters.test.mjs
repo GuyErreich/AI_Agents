@@ -423,7 +423,10 @@ const installProviders = ["cursor", "claude", "codex"].map((provider, index) => 
   });
   const methods = el("div", { id, hidden: index !== 0 });
   const cards = ["plugin", "prompt", "cli"].map(() =>
-    el("details", { className: "install-method" })
+    el("details", {
+      className: "install-method",
+      attrs: { name: "install-method" },
+    })
   );
   for (const card of cards) {
     methods.appendChild(card);

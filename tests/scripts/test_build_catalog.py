@@ -403,7 +403,10 @@ def test_marketplaces_offer_three_collapsed_methods(channel: str, ref: str) -> N
         assert provider.startswith(f' id="install-{target}-methods"{hidden}>')
         assert f'aria-controls="install-{target}-methods"{checked}>' in choices
         assert f"<span>{name}</span>" in choices
-        assert provider.count('<details class="install-method">') == 3
+        assert (
+            provider.count('<details class="install-method" name="install-method">')
+            == 3
+        )
         assert not re.search(r"<details[^>]*\bopen\b", provider)
         for method in ("plugin", "prompt", "cli"):
             assert f'data-copy="install-{target}-{method}"' in provider
