@@ -181,7 +181,23 @@ cp -R /absolute/path/to/AI_Agents/dist/opencode/ankyr .opencode/plugins/ankyr
 }
 ```
 
-The package registers its supported skills and subagents through the v2 plugin API and connects shell and file hooks to the bundled Python scripts. Explicit-only skills use `autoinvoke: false`. For plugins with always-on rules (`ankyr`, `ankyr-writing`), add the bundled `instructions.md` to the `instructions` config or merge its content into `AGENTS.md`.
+**User scope** (every project): copy the same package directories to `~/.config/opencode/plugins/<plugin>/` and list their absolute directory paths in `~/.config/opencode/opencode.jsonc` — a file-path entry is rejected here too:
+
+```jsonc
+{
+  "plugins": ["/home/you/.config/opencode/plugins/ankyr"],
+  "instructions": ["/home/you/.config/opencode/plugins/ankyr/instructions.md"]
+}
+```
+
+Start a new OpenCode session to load them. From the checkout, run
+`./ankyr doctor --provider opencode --plugin ankyr` for the single-plugin
+example above. Repeat `--plugin <name>` for each additional installed Ankyr
+plugin, or omit the plugin flags if you installed all of them. With
+`ankyr-review` installed, expect exit code 2 if the only issue is the
+unavailable PR review loop described below.
+
+The package registers its supported skills and subagents through the v2 plugin API and connects shell and file hooks to the bundled Python scripts. Explicit-only skills use `autoinvoke: false`. For plugins with always-on rules (`ankyr`, `ankyr-designer`, `ankyr-writing`), add the bundled `instructions.md` to the `instructions` config or merge its content into `AGENTS.md`.
 
 The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The review package omits the skill and denies attempts to load it from an older standalone install. The doctor reports the path of any such copy that remains discoverable. Local review remains available. The generated `index.ts` also lists the unavailable session-stop hook. Once the packages are published to npm, OpenCode's package installer can consume them as `opencode-<plugin>`.
 
