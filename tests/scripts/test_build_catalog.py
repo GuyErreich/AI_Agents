@@ -388,14 +388,19 @@ def test_channels_fragment_links_with_depth_prefixes() -> None:
 @pytest.mark.parametrize(
     ("channel", "ref"), [("production", "main"), ("staging", "staging"), ("dev", "dev")]
 )
-def test_marketplaces_offer_three_collapsed_methods(channel: str, ref: str) -> None:
+def test_marketplaces_offer_four_collapsed_methods(channel: str, ref: str) -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, channel)["marketplaces"]
     choices, *providers = fragment.split('<div class="install-methods"')
-    assert len(providers) == 3
+    assert len(providers) == 4
     for provider, (name, target) in zip(
         providers,
-        (("Cursor", "cursor"), ("Claude Code", "claude"), ("Codex", "codex")),
+        (
+            ("Cursor", "cursor"),
+            ("Claude Code", "claude"),
+            ("Codex", "codex"),
+            ("OpenCode", "opencode"),
+        ),
         strict=True,
     ):
         hidden = "" if target == "cursor" else " hidden"
@@ -428,18 +433,23 @@ def test_native_marketplace_commands_select_the_release_channel(
     fragment = bc.render_fragments(catalog, channel)["marketplaces"]
     assert f"claude plugin marketplace add GuyErreich/AI_Agents#{ref}" in fragment
     assert f"codex plugin marketplace add GuyErreich/AI_Agents --ref {ref}" in fragment
-    assert "build --prune" not in fragment
+    assert fragment.count("build --prune") == 1
     if channel == "staging":
         assert "$PWD/ankyr-staging/plugins/ankyr" in fragment
+    assert (
+        f"&quot;$PWD/ankyr-{ref}/dist/opencode/ankyr&quot; .opencode/plugins/ankyr"
+        in fragment
+    )
 
 
 def test_dev_native_marketplace_commands_build_local_outputs() -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, "dev")["marketplaces"]
-    assert fragment.count("./ankyr-dev/ankyr build --prune") == 3
+    assert fragment.count("./ankyr-dev/ankyr build --prune") == 4
     assert "claude plugin marketplace add &quot;$PWD/ankyr-dev&quot;" in fragment
     assert "codex plugin marketplace add &quot;$PWD/ankyr-dev&quot;" in fragment
     assert "$PWD/ankyr-dev/plugins/ankyr" in fragment
+    assert "&quot;$PWD/ankyr-dev/dist/opencode/ankyr&quot;" in fragment
 
 
 def test_build_uses_root_for_data_and_template_for_assets(

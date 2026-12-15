@@ -573,6 +573,20 @@ def _render_marketplaces(channel: str) -> str:
         codex = f'{prepare} &&\ncodex plugin marketplace add "$PWD/{checkout}"'
         checkout_note = "<p>Run from a directory for local checkouts.</p>"
 
+    opencode_build = prepare
+    if not dev:
+        opencode_build = f"{prepare} &&\n./{checkout}/ankyr build --prune"
+    opencode = (
+        f"{opencode_build} &&\n"
+        "mkdir -p .opencode/plugins &&\n"
+        f'cp -R "$PWD/{checkout}/dist/opencode/ankyr" .opencode/plugins/ankyr'
+    )
+    opencode_note = (
+        "<p>Add <code>./.opencode/plugins/ankyr</code> to <code>plugins</code> "
+        "in <code>opencode.jsonc</code>. Repeat the copy for each plugin you "
+        "want and add its <code>instructions.md</code> for always-on rules.</p>"
+    )
+
     choices = []
     providers = []
     for target, label, native, native_note, copy_label, anchor in (
@@ -593,6 +607,14 @@ def _render_marketplaces(channel: str) -> str:
             "install-in-claude-code",
         ),
         ("codex", "Codex", codex, checkout_note, "Copy command", "install-in-codex"),
+        (
+            "opencode",
+            "OpenCode",
+            opencode,
+            opencode_note,
+            "Copy setup commands",
+            "install-in-opencode",
+        ),
     ):
         selected = target == "cursor"
         checked = " checked" if selected else ""
