@@ -525,7 +525,12 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
 def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> None:
     def details_for(root: Path, requires: tuple[str, ...]) -> str:
+        _tree(root)
         _tree(root, plugin="ankyr-review", requires=requires)
+        _write(
+            root / "marketplace.yaml",
+            "name: ankyr\npluginRoot: plugins\npluginOrder:\n- ankyr\n- ankyr-review\n",
+        )
         manifest = root / "plugins/ankyr-review/.cursor-plugin/plugin.json"
         manifest.parent.mkdir(parents=True, exist_ok=True)
         manifest.write_text("{}", encoding="utf-8")
@@ -533,7 +538,7 @@ def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> N
 
     single = details_for(tmp_path / "single", ("ankyr",))
     assert (
-        '<p class="setup-requires"><strong>Depends on ankyr.</strong> '
+        '<p class="setup-requires"><strong>Depends on <a href="#ankyr">ankyr</a>.</strong> '
         "Install it first.</p>" in single
     )
     assert single.index("setup-requires") < single.index(
@@ -541,7 +546,10 @@ def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> N
     )
 
     multiple = details_for(tmp_path / "multiple", ("ankyr", "ankyr-web"))
-    assert "Depends on ankyr, ankyr-web.</strong> Install them first." in multiple
+    assert (
+        'Depends on <a href="#ankyr">ankyr</a>, ankyr-web.</strong> Install them first.'
+        in multiple
+    )
 
     none = details_for(tmp_path / "none", ())
     assert "setup-requires" not in none

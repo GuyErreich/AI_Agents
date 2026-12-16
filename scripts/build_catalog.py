@@ -444,10 +444,13 @@ def _script_supplies(hooks: Sequence[Supply]) -> tuple[Supply, ...]:
     )
 
 
-def _render_requires(plugin: Plugin) -> str:
+def _render_requires(plugin: Plugin, plugin_slugs: set[str]) -> str:
     if not plugin.requires:
         return ""
-    names = _e(", ".join(plugin.requires))
+    names = ", ".join(
+        f'<a href="#{_e(name)}">{_e(name)}</a>' if name in plugin_slugs else _e(name)
+        for name in plugin.requires
+    )
     pronoun = "it" if len(plugin.requires) == 1 else "them"
     return (
         f'<p class="setup-requires"><strong>Depends on {names}.</strong> '
@@ -456,9 +459,8 @@ def _render_requires(plugin: Plugin) -> str:
 
 
 def _render_setup(plugin: Plugin) -> str:
-    requires = _render_requires(plugin)
     if not plugin.setup:
-        return requires
+        return ""
     items = "".join(
         f'<a class="setup-method" href="{_e(url)}">'
         f'<span class="setup-method-name">{_e(name)}</span>'
@@ -467,7 +469,6 @@ def _render_setup(plugin: Plugin) -> str:
         for name, url, instruction in plugin.setup
     )
     return (
-        f"{requires}"
         '<details class="plugin-setup">'
         '<summary class="setup-toggle"><span>Install this plugin</span>'
         '<span class="setup-toggle-arrow" aria-hidden="true">›</span></summary>'
@@ -475,7 +476,7 @@ def _render_setup(plugin: Plugin) -> str:
     )
 
 
-def _render_plugin(plugin: Plugin) -> str:
+def _render_plugin(plugin: Plugin, plugin_slugs: set[str]) -> str:
     title_id = f"{plugin.slug}-title"
     groups = "\n".join(
         group
@@ -496,6 +497,7 @@ def _render_plugin(plugin: Plugin) -> str:
         f'<p class="detail-meta">{_tag(plugin.shelf)}'
         f'<span class="detail-counts">{_e(_counts(plugin))}</span></p>\n'
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
+        f"{_render_requires(plugin, plugin_slugs)}"
         f"{_render_setup(plugin)}\n"
         f"{groups}\n"
         f'<p class="source"><a href="{_e(plugin.source_url)}">'
@@ -705,7 +707,10 @@ def render_fragments(
 ) -> dict[str, str]:
     """Return placeholder name to escaped markup for the shell template."""
     version = f"v{catalog.version}" if catalog.version else ""
-    details = "\n".join(_render_plugin(plugin) for plugin in catalog.plugins)
+    plugin_slugs = {plugin.slug for plugin in catalog.plugins}
+    details = "\n".join(
+        _render_plugin(plugin, plugin_slugs) for plugin in catalog.plugins
+    )
     return {
         "version": _e(version),
         "channels": _render_channels(channel),

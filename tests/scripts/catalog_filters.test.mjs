@@ -362,8 +362,8 @@ const reviewDetail = detail(
 
 const reviewRequires = el("p", {
   className: "setup-requires",
-  text: "Depends on ankyr. Install it first.",
 });
+reviewRequires.appendChild(el("a", { attrs: { href: "#ankyr" }, text: "ankyr" }));
 reviewDetail.appendChild(reviewRequires);
 const reviewSetup = el("details", { className: "plugin-setup" });
 reviewSetup.appendChild(el("summary", {
@@ -397,6 +397,7 @@ for (const item of kindOptions) {
 }
 const panelBody = el("div", { id: "panel-body" });
 const panelSource = el("a", { id: "panel-source", attrs: { href: "#" } });
+const panelInstall = el("button", { id: "panel-install", hidden: true });
 for (const node of [
   panelTitle,
   closeButton,
@@ -405,6 +406,7 @@ for (const node of [
   panelKinds,
   panelBody,
   panelSource,
+  panelInstall,
 ]) {
   dialog.appendChild(node);
 }
@@ -450,7 +452,17 @@ const installProviders = ["cursor", "claude", "codex"].map((provider, index) => 
 body.appendChild(addMarketplace);
 body.appendChild(install);
 
+const pluginInstall = el("dialog", { id: "plugin-install" });
+const pluginInstallTitle = el("h2", { id: "plugin-install-title" });
+const pluginInstallClose = el("button", { id: "plugin-install-close" });
+const pluginInstallBody = el("div", { id: "plugin-install-body" });
+for (const node of [pluginInstallTitle, pluginInstallClose, pluginInstallBody]) {
+  pluginInstall.appendChild(node);
+}
+body.appendChild(pluginInstall);
+
 const location = { pathname: "/", search: "", hash: "" };
+const windowListeners = {};
 const history = {
   pushState(_state, _title, url) {
     location.hash = String(url).includes("#")
@@ -473,7 +485,9 @@ const window = {
   matchMedia() {
     return { matches: true };
   },
-  addEventListener() {},
+  addEventListener(type, listener) {
+    windowListeners[type] = listener;
+  },
   setTimeout,
   location,
   history,
@@ -584,37 +598,20 @@ assert(
   panelSource.getAttribute("href") === "https://example.invalid/ankyr-review",
   "source link should follow the plugin",
 );
+assert(!panelBody.querySelector(".setup-methods"), "setup links belong in the popup");
+assert(!pluginInstall.open && !panelInstall.hidden, "install options start closed");
+panelInstall.dispatch("click");
+assert(dialog.open && pluginInstall.open, "install opens a separate popup");
+assert(pluginInstallTitle.textContent === "Install Ankyr Review", "popup names the plugin");
 assert(
-  panelBody.querySelector(".plugin-setup a").getAttribute("href") ===
+  pluginInstallBody.querySelector(".setup-method").getAttribute("href") ===
     "https://example.invalid/setup#claude",
-  "opening a plugin panel should preserve its setup link",
+  "popup should preserve the plugin setup link",
 );
-const panelSetup = panelBody.querySelector(".plugin-setup");
-assert(
-  panelSetup.tagName === "DETAILS",
-  "setup methods should sit in a details disclosure",
-);
-assert(
-  !panelSetup.open,
-  "setup methods must stay hidden until the install toggle is clicked",
-);
-assert(
-  panelBody.querySelector(".setup-toggle").textContent === "Install this plugin",
-  "the disclosure toggle should invite the install click",
-);
+pluginInstallClose.dispatch("click");
+assert(dialog.open && !pluginInstall.open, "closing the popup keeps the plugin panel open");
 const panelRequires = panelBody.querySelector(".setup-requires");
-assert(
-  panelRequires &&
-    panelRequires.textContent === "Depends on ankyr. Install it first.",
-  "panel should keep the required-plugin callout visible while setup stays collapsed",
-);
-assert(
-  panelBody.children.indexOf(panelRequires) <
-    panelBody.children.indexOf(panelSetup),
-  "required-plugin callout should precede the install toggle",
-);
-// The harness has no native summary toggle, so open it the way a click would.
-panelSetup.open = true;
+assert(panelRequires, "panel should keep the dependency callout visible");
 assert(!panelKinds.hidden, "several kinds should show the tabs");
 assert(
   visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
@@ -637,13 +634,17 @@ assert(
   shownGroups().join(",") === "skills,hooks,scripts",
   `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
 );
-assert(
-  !panelBody.querySelector(".plugin-setup").open,
-  "reopening the window should collapse the setup methods again",
-);
+assert(!pluginInstall.open, "reopening the panel keeps the popup closed");
 
-coreCard.querySelector(".card").dispatch("click");
-assert(!panelBody.querySelector(".plugin-setup"), "setup must follow the active plugin");
+// Simulate the browser following the dependency anchor inside the dialog.
+location.hash = panelBody.querySelector(".setup-requires a").getAttribute("href");
+assert(location.hash === "#ankyr", "dependency should link to the core plugin");
+windowListeners.hashchange();
+assert(dialog.open && panelTitle.textContent === "Ankyr", "dependency opens the core panel");
+assert(
+  panelInstall.hidden && !pluginInstallBody.querySelector(".setup-method"),
+  "plugins without setup methods should have no install button or stale options",
+);
 assert(
   !panelBody.querySelector(".setup-requires"),
   "plugins without requirements should show no callout",

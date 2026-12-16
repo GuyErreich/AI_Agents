@@ -288,6 +288,8 @@ summary:focus-visible {
   overflow: auto;
 }
 
+.install-body > .setup-methods { margin-top: 0; }
+
 .install-providers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -944,7 +946,8 @@ code {
   line-height: 1.45;
 }
 
-.setup-requires strong { color: var(--accent); }
+.setup-requires strong,
+.setup-requires a { color: var(--accent); }
 
 .setup-requires + .plugin-setup { margin-top: 0; }
 
@@ -1012,10 +1015,27 @@ code {
 .panel-foot {
   flex: none;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.875rem 1.5rem;
   border-top: 1px solid var(--line-soft);
   background: var(--raised);
+}
+
+.panel-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+
+.panel-install {
+  min-height: 44px;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .button-primary {
