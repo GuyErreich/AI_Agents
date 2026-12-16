@@ -218,6 +218,7 @@ def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
             "demo-skill",
             "Does a thing.",
             "https://github.com/example/repo/blob/dev/plugins/ankyr/skills/demo-skill/SKILL.md",
+            skill_id="demo-skill",
         ),
     )
     assert plugin.rules == (bc.Supply("demo-rule", "Demo rule text"),)
@@ -326,7 +327,8 @@ def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
     with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
         bc.fill_template(
             "<!-- catalog:version -->\n<!-- catalog:channels -->\n"
-            "<!-- catalog:grid -->\n<!-- catalog:plugins -->\n<!-- catalog:marketplaces -->",
+            "<!-- catalog:grid -->\n<!-- catalog:plugins -->\n"
+            "<!-- catalog:marketplaces -->\n<!-- catalog:skillinstall -->",
             {**fragments, "bogus": "x"},
         )
 
@@ -553,3 +555,25 @@ def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> N
 
     none = details_for(tmp_path / "none", ())
     assert "setup-requires" not in none
+
+
+def test_skill_install_offers_channel_specific_instructions_and_prompt() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    for channel, ref in (
+        ("production", "main"),
+        ("staging", "staging"),
+        ("dev", "dev"),
+    ):
+        fragments = bc.render_fragments(catalog, channel)
+        options = fragments["skillinstall"]
+        assert f"git clone --depth 1 --branch {ref}" in options
+        assert "install skill {argument} --target {target} --scope project" in options
+        assert f"/tree/{ref}." in options
+        assert "Install only the {skill} skill for {agent}" in options
+        assert 'data-copy="install-skill-command"' in options
+        assert 'data-copy="install-skill-prompt"' in options
+        assert (
+            'data-install-skill="ankyr-ci-pr-review-loop" '
+            'data-skill-argument="ankyr-ci-pr-review-loop" data-opencode-unavailable="true"'
+            in fragments["plugins"]
+        )
