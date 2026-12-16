@@ -24,7 +24,10 @@ subagents.
 3. Produce the design brief (graph + reasons + Palette + palette mocks +
    Reference fidelity when pictures exist). Run the critique checklist
    in-process before presenting.
-4. Stop at the brief. Do **not** write application code. When the user accepts or
+4. When the host has no Plan mode, write the brief into `plan.md` at the
+   workspace root as the Design step (add the Setup step from the general
+   plan-first rule when creating the file) and stop for user review.
+5. Stop at the brief. Do **not** write application code. When the user accepts or
    asks to build, tell them to continue with `ankyr-ui` / `ankyr-ux` (or project
    UI/UX skills) — or hand back to the parent agent for implementation. Palette,
    Reference fidelity, and the 1:1 fidelity plan task must survive that handoff.
