@@ -35,17 +35,17 @@
     installClose.focus();
   }
 
-  function copyInstallText(event) {
-    var code = document.getElementById(event.currentTarget.getAttribute("data-copy"));
+  function copyInstallText(button, status) {
+    var code = document.getElementById(button.getAttribute("data-copy"));
     function showCopyFallback() {
-      installStatus.textContent = "Select the text and copy it manually.";
+      status.textContent = "Select the text and copy it manually.";
     }
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
       showCopyFallback();
       return;
     }
     navigator.clipboard.writeText(code.textContent).then(function () {
-      installStatus.textContent = "Copied to clipboard.";
+      status.textContent = "Copied to clipboard.";
     }, showCopyFallback);
   }
 
@@ -62,7 +62,9 @@
       });
     });
     installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
-      button.addEventListener("click", copyInstallText);
+      button.addEventListener("click", function () {
+        copyInstallText(button, installStatus);
+      });
     });
     installDialog.querySelectorAll(".install-method").forEach(function (method) {
       method.addEventListener("toggle", function () {
@@ -114,6 +116,7 @@
   var pluginInstallTitle = document.getElementById("plugin-install-title");
   var pluginInstallClose = document.getElementById("plugin-install-close");
   var pluginInstallBody = document.getElementById("plugin-install-body");
+  var skillInstall = document.getElementById("skill-install");
   var closeButton = document.getElementById("panel-close");
   if (!cards.length || !details.length || !dialog) {
     return;
@@ -121,6 +124,79 @@
 
   var lastCard = null;
   var closing = false;
+
+  var openSkillInstall = skillInstall ? bindSkillInstaller() : null;
+
+  function bindSkillInstaller() {
+    var skillTitle = document.getElementById("skill-install-title");
+    var skillClose = document.getElementById("skill-install-close");
+    var skillStatus = document.getElementById("skill-install-status");
+    var skillCommand = document.getElementById("install-skill-command");
+    var skillPrompt = document.getElementById("install-skill-prompt");
+    var skillUnavailable = document.getElementById("skill-install-unavailable");
+    var skillProviders = Array.prototype.slice.call(
+      skillInstall.querySelectorAll('input[name="skill-install-provider"]')
+    );
+    var skillOpenCode = skillProviders.find(function (provider) {
+      return provider.value === "opencode";
+    });
+    var commandTemplate = skillCommand.textContent;
+    var promptTemplate = skillPrompt.textContent;
+    var skillTrigger;
+
+    skillProviders.forEach(function (provider) {
+      provider.addEventListener("change", fillSkillInstructions);
+    });
+    skillInstall.querySelectorAll("[data-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        copyInstallText(button, skillStatus);
+      });
+    });
+    skillClose.addEventListener("click", function () {
+      skillInstall.close();
+    });
+    skillInstall.addEventListener("click", function (event) {
+      if (event.target === skillInstall) {
+        skillInstall.close();
+      }
+    });
+
+    function fillSkillInstructions() {
+      var provider = skillProviders.find(function (choice) {
+        return choice.checked;
+      });
+      skillCommand.textContent = commandTemplate
+        .replace("{target}", provider.value)
+        .replace("{argument}", function () {
+          return skillTrigger.getAttribute("data-skill-argument");
+        });
+      skillPrompt.textContent = promptTemplate
+        .replace("{agent}", provider.getAttribute("data-agent"))
+        .replace("{target}", provider.value)
+        .replace("{skill}", function () {
+          return skillTrigger.getAttribute("data-install-skill");
+        });
+      skillStatus.textContent = "";
+    }
+
+    return function (button) {
+      skillTrigger = button;
+      skillTitle.textContent = "Install " + button.getAttribute("data-install-skill");
+      skillOpenCode.disabled = button.getAttribute("data-opencode-unavailable") === "true";
+      skillUnavailable.hidden = !skillOpenCode.disabled;
+      if (skillOpenCode.disabled && skillOpenCode.checked) {
+        skillOpenCode.checked = false;
+        skillProviders[0].checked = true;
+      }
+      skillInstall.querySelectorAll(".install-method").forEach(function (method) {
+        method.open = false;
+      });
+      fillSkillInstructions();
+      button.focus();
+      skillInstall.showModal();
+      skillClose.focus();
+    };
+  }
 
   function checkedValue(radios, fallback) {
     var checked = radios.filter(function (radio) {
@@ -160,7 +236,9 @@
     Array.prototype.slice
       .call(detail.querySelectorAll(".supply"))
       .forEach(function (row) {
-        if (row.textContent.toLowerCase().indexOf(query) !== -1) {
+        var name = row.querySelector(".supply-name").textContent;
+        var description = row.querySelector(".supply-desc").textContent;
+        if ((name + " " + description).toLowerCase().indexOf(query) !== -1) {
           count += 1;
         }
       });
@@ -298,6 +376,9 @@
   }
 
   function fillPanel(detail, card) {
+    if (skillInstall && skillInstall.open) {
+      skillInstall.close();
+    }
     var heading = detail.querySelector("h2");
     var desc = detail.querySelector(".detail-desc");
     var meta = detail.querySelector(".detail-meta");
@@ -342,6 +423,13 @@
         panelBody.appendChild(group.cloneNode(true));
       }
     );
+    if (skillInstall) {
+      panelBody.querySelectorAll("[data-install-skill]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          openSkillInstall(button);
+        });
+      });
+    }
     if (source) {
       panelSource.setAttribute("href", source.getAttribute("href"));
     }
@@ -376,6 +464,9 @@
       return;
     }
     closing = true;
+    if (skillInstall && skillInstall.open) {
+      skillInstall.close();
+    }
     if (pluginInstall.open) {
       pluginInstall.close();
     }

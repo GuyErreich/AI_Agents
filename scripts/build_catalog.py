@@ -23,11 +23,12 @@ from __future__ import annotations
 import argparse
 import html
 import re
+import shlex
 import shutil
 import sys
 import tomllib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 from urllib.parse import quote
@@ -35,6 +36,7 @@ from urllib.parse import quote
 import yaml
 
 from frontmatter import parse_frontmatter as _parse_frontmatter_impl
+from harness.render import opencode_missing_skill_hooks
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "site"
@@ -58,6 +60,7 @@ PLACEHOLDERS: tuple[str, ...] = (
     "grid",
     "plugins",
     "marketplaces",
+    "skillinstall",
 )
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 LOGO_SCHEMES: tuple[str, ...] = ("dark", "light")
@@ -93,6 +96,8 @@ class Supply:
     name: str
     description: str
     source_url: str = ""
+    skill_id: str = ""
+    opencode_unavailable: bool = False
 
 
 @dataclass(frozen=True)
@@ -188,15 +193,20 @@ def _by_name(items: Sequence[Supply]) -> tuple[Supply, ...]:
 
 
 def _load_skills(plugin_dir: Path, root: Path, source_base: str) -> tuple[Supply, ...]:
+    skills_dir = plugin_dir / "skills"
     return _by_name(
         [
-            _read_supply(
-                path,
-                root,
-                fallback_name=path.parent.name,
-                source_url=f"{source_base}/{quote(_rel(path, root))}",
+            replace(
+                _read_supply(
+                    path,
+                    root,
+                    fallback_name=path.parent.name,
+                    source_url=f"{source_base}/{quote(_rel(path, root))}",
+                ),
+                skill_id=path.parent.name if path.parent.parent == skills_dir else "",
+                opencode_unavailable=bool(opencode_missing_skill_hooks(path)),
             )
-            for path in sorted((plugin_dir / "skills").rglob("SKILL.md"))
+            for path in sorted(skills_dir.rglob("SKILL.md"))
         ]
     )
 
@@ -412,6 +422,21 @@ def _render_supply_name(item: Supply) -> str:
     return name
 
 
+def _render_skill_action(item: Supply) -> str:
+    if not item.skill_id:
+        return ""
+    unavailable = (
+        ' data-opencode-unavailable="true"' if item.opencode_unavailable else ""
+    )
+    return (
+        '<button class="install-copy skill-install-action" type="button" '
+        f'aria-haspopup="dialog" aria-label="Install skill {_e(item.name)}" '
+        f'data-install-skill="{_e(item.skill_id)}" '
+        f'data-skill-argument="{_e(shlex.quote(item.skill_id))}"{unavailable}>'
+        "Install skill</button>"
+    )
+
+
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     if not supplies:
         return ""
@@ -419,7 +444,8 @@ def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     rows = "\n".join(
         f'<div class="supply">'
         f'<p class="supply-name">{_render_supply_name(item)}</p>'
-        f'<p class="supply-desc">{_e(item.description)}</p>'
+        f'<div><p class="supply-desc">{_e(item.description)}</p>'
+        f"{_render_skill_action(item)}</div>"
         f"</div>"
         for item in supplies
     )
@@ -535,9 +561,11 @@ def _render_install_method(
     content: str,
     copy_label: str,
     note: str = "",
+    *,
+    group: str = "install-method",
 ) -> str:
     return (
-        '<details class="install-method" name="install-method">'
+        f'<details class="install-method" name="{group}">'
         '<summary class="install-method-heading">\n'
         f'<span class="install-method-icon" aria-hidden="true">{_e(icon)}</span>'
         f"<span><strong>{_e(title)}</strong><small>{_e(description)}</small></span>"
@@ -702,6 +730,73 @@ def _render_marketplaces(channel: str) -> str:
     )
 
 
+def _render_skill_install(channel: str) -> str:
+    ref = "main" if channel == "production" else channel
+    repository = "https://github.com/GuyErreich/AI_Agents"
+    choices = []
+    for target, label in (
+        ("cursor", "Cursor"),
+        ("claude", "Claude Code"),
+        ("codex", "Codex"),
+        ("opencode", "OpenCode"),
+    ):
+        checked = " checked" if target == "cursor" else ""
+        choices.append(
+            '<label class="install-provider">'
+            '<input class="visually-hidden" type="radio" name="skill-install-provider" '
+            f'value="{target}" data-agent="{label}"{checked}>'
+            f"<span>{label}</span></label>"
+        )
+    command = (
+        "ankyr_source=$(mktemp -d) &&\n"
+        f'git clone --depth 1 --branch {ref} {repository} "$ankyr_source" &&\n'
+        '"$ankyr_source/ankyr" install skill {argument} '
+        "--target {target} --scope project"
+    )
+    prompt = (
+        f"Install only the {{skill}} skill for {{agent}} from {repository}/tree/{ref}. "
+        "Ask whether to use project or user scope if I haven't specified. "
+        f"Follow {repository}/blob/{ref}/README.md#install-skills-in-any-agent. "
+        "Use the Ankyr CLI with the selected scope and --target {target}. "
+        "Preview the install with --dry-run, check for an existing copy, "
+        "and verify that the agent discovers the installed skill."
+    )
+    note = (
+        "<p>Run from your project directory. Add <code>--dry-run</code> to preview, "
+        "or use <code>--scope user</code> to install for all projects.</p>"
+        f'<p><a href="{repository}/blob/{ref}/README.md#install-skills-in-any-agent">'
+        "Skill installation guide</a></p>"
+    )
+    return (
+        '<fieldset class="install-providers">'
+        '<legend class="visually-hidden">Agent</legend>'
+        + "".join(choices)
+        + '</fieldset><p id="skill-install-unavailable" hidden>'
+        "This skill requires hooks that OpenCode does not support.</p>"
+        + '<div class="install-methods">'
+        + _render_install_method(
+            "skill-command",
+            "Install instructions",
+            "Install this skill with the Ankyr CLI",
+            ">_",
+            command,
+            "Copy command",
+            note,
+            group="skill-install-method",
+        )
+        + _render_install_method(
+            "skill-prompt",
+            "Prompt for your agent",
+            "Paste the instructions into a chat",
+            "✦",
+            prompt,
+            "Copy prompt",
+            group="skill-install-method",
+        )
+        + "</div>"
+    )
+
+
 def render_fragments(
     catalog: Catalog, channel: str = DEFAULT_CHANNEL
 ) -> dict[str, str]:
@@ -717,6 +812,7 @@ def render_fragments(
         "grid": _render_grid(catalog.plugins),
         "plugins": details,
         "marketplaces": _render_marketplaces(channel),
+        "skillinstall": _render_skill_install(channel),
     }
 
 

@@ -188,8 +188,9 @@ function matchesCompound(el, compound) {
     index += 1 + id.length;
   }
   while (compound[index] === "[") {
-    const attr = compound.slice(index).match(/^\[name="([^"]+)"\]/);
-    if (!attr || el.getAttribute("name") !== attr[1]) {
+    const attr = compound.slice(index).match(/^\[([\w-]+)(?:="([^"]+)")?\]/);
+    if (!attr || el.getAttribute(attr[1]) === null ||
+        (attr[2] !== undefined && el.getAttribute(attr[1]) !== attr[2])) {
       return false;
     }
     index += attr[0].length;
@@ -266,7 +267,7 @@ function card(slug, shelf, label) {
   return item;
 }
 
-function group(kind, name, description) {
+function group(kind, name, description, opencodeUnavailable = false) {
   const block = el("div", { className: "kind-group", attrs: { "data-kind": kind } });
   block.appendChild(el("h3", { text: kind }));
   const list = el("div", { className: "supplies" });
@@ -275,6 +276,13 @@ function group(kind, name, description) {
   term.appendChild(el("code", { text: name }));
   row.appendChild(term);
   row.appendChild(el("p", { className: "supply-desc", text: description }));
+  if (kind === "skills") {
+    const attrs = { "data-install-skill": name, "data-skill-argument": name };
+    if (opencodeUnavailable) {
+      attrs["data-opencode-unavailable"] = "true";
+    }
+    row.appendChild(el("button", { attrs, text: "Install skill" }));
+  }
   list.appendChild(row);
   block.appendChild(list);
   return block;
@@ -354,7 +362,7 @@ const reviewDetail = detail(
   "Review description.",
   "https://example.invalid/ankyr-review",
   [
-    group("skills", "ankyr-reviewer", "Review a change."),
+    group("skills", "ankyr-reviewer", "Review a change.", true),
     group("hooks", "subagentStart", "review_loop_budget"),
     group("scripts", "review_loop_budget", "script-only-phrase"),
   ],
@@ -461,6 +469,30 @@ for (const node of [pluginInstallTitle, pluginInstallClose, pluginInstallBody]) 
 }
 body.appendChild(pluginInstall);
 
+const skillInstall = el("dialog", { id: "skill-install" });
+const skillTitle = el("h2", { id: "skill-install-title" });
+const skillClose = el("button", { id: "skill-install-close" });
+const skillCommand = el("code", {
+  id: "install-skill-command",
+  text: "ankyr install skill {argument} --target {target} --scope project",
+});
+const skillPrompt = el("code", {
+  id: "install-skill-prompt", text: "Install only {skill} for {agent} with --target {target}",
+});
+const skillUnavailable = el("p", { id: "skill-install-unavailable", hidden: true });
+const skillProviders = ["cursor", "opencode"].map((target) => el("input", {
+  attrs: { name: "skill-install-provider", "data-agent": target },
+  value: target,
+  checked: target === "cursor",
+}));
+for (const node of [
+  skillTitle, skillClose, skillCommand, skillPrompt, skillUnavailable,
+  el("p", { id: "skill-install-status" }), ...skillProviders,
+]) {
+  skillInstall.appendChild(node);
+}
+body.appendChild(skillInstall);
+
 const location = { pathname: "/", search: "", hash: "" };
 const windowListeners = {};
 const history = {
@@ -566,6 +598,10 @@ assert(
 const note = reviewCard.querySelector(".card-match");
 assert(!note.hidden && note.textContent === "1 match", `match note was ${note.textContent}`);
 
+input.value = "install skill";
+input.dispatch("input");
+assert(visibleCards().length === 0, "install button labels should not affect search");
+input.value = "script-only-phrase";
 select(useRadios, "core");
 assert(
   emptyMessage.textContent === 'No plugin matches "script-only-phrase" in Core.',
@@ -580,6 +616,20 @@ assert(
 coreCard.querySelector(".card").dispatch("click");
 assert(dialog.open, "clicking a card should open the window");
 assert(panelTitle.textContent === "Ankyr", `title was ${panelTitle.textContent}`);
+panelBody.querySelector("[data-install-skill]").dispatch("click");
+assert(skillInstall.open, "skill install should open its own dialog");
+assert(skillTitle.textContent === "Install ankyr-hierarchy", "skill title should match");
+select(skillProviders, "opencode");
+assert(
+  skillCommand.textContent.includes("ankyr-hierarchy --target opencode"),
+  "skill command should use the selected target and skill",
+);
+assert(
+  skillPrompt.textContent.includes("ankyr-hierarchy for opencode"),
+  "agent prompt should use the selected target and skill",
+);
+skillClose.dispatch("click");
+assert(dialog.open && !skillInstall.open, "closing skill options keeps plugin details open");
 assert(panelSource.getAttribute("href") === "https://example.invalid/ankyr", "source link");
 assert(panelKinds.hidden, "a plugin with one kind should hide the kind tabs");
 assert(
@@ -589,6 +639,13 @@ assert(
 
 reviewCard.querySelector(".card").dispatch("click");
 assert(panelTitle.textContent === "Ankyr Review", `title was ${panelTitle.textContent}`);
+panelBody.querySelector("[data-install-skill]").dispatch("click");
+assert(skillProviders[1].disabled && !skillUnavailable.hidden, "show unsupported OpenCode");
+assert(
+  skillCommand.textContent.includes("ankyr-reviewer --target cursor"),
+  "an unavailable target falls back to Cursor and picks up the new skill",
+);
+skillClose.dispatch("click");
 assert(panelDesc.textContent === "Review description.", "description should fill");
 assert(
   panelMeta.textContent === "Workflowcounts",

@@ -332,6 +332,26 @@ summary:focus-visible {
 
 .install-copy:hover { border-color: var(--accent); }
 
+.skill-install-action {
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+}
+
+html:not(.js) .skill-install-action { display: none; }
+
+#skill-install-title { overflow-wrap: anywhere; }
+
+.install-provider input:disabled + span {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#skill-install-unavailable {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* Tags: one colour per shelf, text always spelled out. */
 
 .tag {
