@@ -28,6 +28,9 @@
       return;
     }
     installStatus.textContent = "";
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+      method.open = false;
+    });
     installDialog.showModal();
     installClose.focus();
   }
@@ -48,8 +51,25 @@
 
   if (addMarketplace && installDialog) {
     addMarketplace.addEventListener("click", openInstall);
+    var providerChoices = installDialog.querySelectorAll('input[name="install-provider"]');
+    providerChoices.forEach(function (choice) {
+      choice.addEventListener("change", function () {
+        providerChoices.forEach(function (provider) {
+          var methods = document.getElementById(provider.getAttribute("aria-controls"));
+          methods.hidden = !provider.checked;
+        });
+        installStatus.textContent = "";
+      });
+    });
     installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", copyInstallText);
+    });
+    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+      method.addEventListener("toggle", function () {
+        if (method.open) {
+          installStatus.textContent = "";
+        }
+      });
     });
     if (installClose) {
       installClose.addEventListener("click", requestInstallClose);

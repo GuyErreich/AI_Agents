@@ -448,17 +448,21 @@ def _render_setup(plugin: Plugin) -> str:
     if not plugin.setup:
         return ""
     items = "".join(
-        f'<li><a href="{_e(url)}">{_e(name)}</a> — {_e(instruction)}</li>'
+        f'<a class="setup-method" href="{_e(url)}">'
+        f'<span class="setup-method-name">{_e(name)}</span>'
+        f'<span class="setup-method-desc">{_e(instruction)}</span>'
+        f'<span class="setup-method-arrow" aria-hidden="true">›</span></a>'
         for name, url, instruction in plugin.setup
     )
     dependencies = (
-        f"<p>Required plugins: {_e(', '.join(plugin.requires))}.</p>"
+        f'<p class="setup-requires">Required plugins: '
+        f"{_e(', '.join(plugin.requires))}.</p>"
         if plugin.requires
         else ""
     )
     return (
         '<section class="plugin-setup"><h3>Set up this plugin</h3>'
-        f"{dependencies}<ul>{items}</ul></section>"
+        f'{dependencies}<div class="setup-methods">{items}</div></section>'
     )
 
 
@@ -512,49 +516,179 @@ def _render_channels(channel: str) -> str:
     return '<nav class="channels" aria-label="Channel">' + "".join(parts) + "</nav>"
 
 
+def _render_install_method(
+    key: str,
+    title: str,
+    description: str,
+    icon: str,
+    content: str,
+    copy_label: str,
+    note: str = "",
+) -> str:
+    return (
+        '<details class="install-method" name="install-method">'
+        '<summary class="install-method-heading">\n'
+        f'<span class="install-method-icon" aria-hidden="true">{_e(icon)}</span>'
+        f"<span><strong>{_e(title)}</strong><small>{_e(description)}</small></span>"
+        '<span class="install-method-chevron" aria-hidden="true"></span></summary>\n'
+        f'<div class="install-method-content">{note}'
+        f'<pre class="install-repo"><code id="install-{key}">'
+        f"{_e(content)}</code></pre>\n"
+        '<button class="install-copy" type="button" '
+        f'data-copy="install-{key}">{_e(copy_label)}</button>\n</div></details>'
+    )
+
+
 def _render_marketplaces(channel: str) -> str:
     repository = "GuyErreich/AI_Agents"
+    repository_url = f"https://github.com/{repository}"
     ref = "main" if channel == "production" else channel
-    dev_setup = ""
-    prerequisite = ""
-    if channel == "dev":
-        commands = (
-            f"git clone --branch dev https://github.com/{repository} ankyr-dev",
-            "./ankyr-dev/ankyr build --prune",
-        )
-        prerequisite = "<p>Run the Dev marketplace setup below first.</p>\n"
-        dev_setup = (
-            '\n<details class="install-option">'
-            "<summary>Dev marketplace setup</summary>\n"
-            "<p>Build once for Claude Code and Codex.</p>\n"
-            '<pre class="install-repo"><code id="install-dev">'
-            + _e("\n".join(commands))
-            + "</code></pre>\n"
-            '<button class="button-primary install-copy" type="button" '
-            'data-copy="install-dev">Copy dev setup</button>\n</details>'
-        )
-        claude = "claude plugin marketplace add ./ankyr-dev"
-        codex = "codex plugin marketplace add ./ankyr-dev"
-    else:
-        claude = f"claude plugin marketplace add {repository}#{ref}"
-        codex = f"codex plugin marketplace add {repository} --ref {ref}"
+    checkout = f"ankyr-{ref}"
+    clone = f"git clone --depth 1 --branch {ref} {repository_url}"
+    prepare = f"{clone} {checkout}"
+    dev = channel == "dev"
+    if dev:
+        prepare += f" &&\n./{checkout}/ankyr build --prune"
 
-    providers = "\n".join(
-        f'<details class="install-option"><summary>{label}</summary>\n'
-        f"{prerequisite}"
-        f'<pre class="install-repo"><code id="install-{provider}">'
-        f"{_e(command)}</code></pre>\n"
-        '<button class="button-primary install-copy" type="button" '
-        f'data-copy="install-{provider}">'
-        f"Copy {label} command</button>\n"
-        f'<p><a href="https://github.com/{repository}/tree/{ref}#{anchor}">'
-        f"Install plugins in {label}</a></p>\n</details>"
-        for provider, label, command, anchor in (
-            ("claude", "Claude Code", claude, "install-in-claude-code"),
-            ("codex", "Codex", codex, "install-in-codex"),
-        )
+    cursor = repository_url
+    cursor_note = (
+        "<p>In Cursor, open <strong>Dashboard → Settings → Plugins</strong>, "
+        "then choose <strong>Team Marketplaces → Import from Repo</strong> "
+        "and paste this URL.</p>"
     )
-    return providers + dev_setup
+    cursor_copy_label = "Copy repo URL"
+    if channel != "production":
+        cursor = (
+            f"{prepare} &&\n"
+            'mkdir -p "$HOME/.cursor/plugins/local" &&\n'
+            f'ln -s "$PWD/{checkout}/plugins/ankyr" "$HOME/.cursor/plugins/local/ankyr"'
+        )
+        cursor_note = (
+            "<p>Run from a directory for local checkouts, then reload Cursor. "
+            "Team marketplace imports use <code>main</code>.</p>"
+        )
+        cursor_copy_label = "Copy setup commands"
+
+    claude = f"claude plugin marketplace add {repository}#{ref}"
+    codex = f"codex plugin marketplace add {repository} --ref {ref}"
+    checkout_note = ""
+    if dev:
+        claude = f'{prepare} &&\nclaude plugin marketplace add "$PWD/{checkout}"'
+        codex = f'{prepare} &&\ncodex plugin marketplace add "$PWD/{checkout}"'
+        checkout_note = "<p>Run from a directory for local checkouts.</p>"
+
+    opencode_build = prepare
+    if not dev:
+        opencode_build = f"{prepare} &&\n./{checkout}/ankyr build --prune"
+    opencode = (
+        f"{opencode_build} &&\n"
+        "mkdir -p .opencode/plugins &&\n"
+        f'cp -R "$PWD/{checkout}/dist/opencode/ankyr" .opencode/plugins/ankyr'
+    )
+    opencode_note = (
+        "<p>Add <code>./.opencode/plugins/ankyr</code> to <code>plugins</code> "
+        "in <code>opencode.jsonc</code>. Repeat the copy for each plugin you "
+        "want and add its <code>instructions.md</code> for always-on rules.</p>"
+    )
+
+    choices = []
+    providers = []
+    for target, label, native, native_note, copy_label, anchor in (
+        (
+            "cursor",
+            "Cursor",
+            cursor,
+            cursor_note,
+            cursor_copy_label,
+            "install-in-cursor",
+        ),
+        (
+            "claude",
+            "Claude Code",
+            claude,
+            checkout_note,
+            "Copy command",
+            "install-in-claude-code",
+        ),
+        ("codex", "Codex", codex, checkout_note, "Copy command", "install-in-codex"),
+        (
+            "opencode",
+            "OpenCode",
+            opencode,
+            opencode_note,
+            "Copy setup commands",
+            "install-in-opencode",
+        ),
+    ):
+        selected = target == "cursor"
+        checked = " checked" if selected else ""
+        hidden = "" if selected else " hidden"
+        choices.append(
+            '<label class="install-provider">'
+            f'<input class="visually-hidden" type="radio" name="install-provider" '
+            f'value="{target}" aria-controls="install-{target}-methods"{checked}>'
+            f"<span>{label}</span></label>"
+        )
+        readme = f"{repository_url}/blob/{ref}/README.md"
+        prompt = (
+            f"Set up Ankyr for {label} from {repository_url}/tree/{ref}. "
+            "Ask which plugins or skills I want and whether to use project or user "
+            "scope if I haven't specified. Follow the README for this ref. Use the "
+            "native plugin setup for full plugins and the Ankyr CLI for individual "
+            "skills. Apply the companion files and verify what the agent discovers."
+        )
+        if dev:
+            prompt += " Build the provider files before registering a local plugin."
+        if target == "cursor" and channel != "production":
+            prompt += " Use Cursor's local plugin setup for this branch."
+        cli = (
+            "ankyr_source=$(mktemp -d) &&\n"
+            f'{clone} "$ankyr_source" &&\n'
+            '"$ankyr_source/ankyr" install skill ankyr-react '
+            f"--target {target} --scope project"
+        )
+        native_note += f'<p><a href="{readme}#{anchor}">Plugin setup guide</a></p>'
+        methods = (
+            _render_install_method(
+                f"{target}-plugin",
+                "Native plugin setup",
+                "Enable full plugins",
+                "⊞",
+                native,
+                copy_label,
+                native_note,
+            ),
+            _render_install_method(
+                f"{target}-prompt",
+                "Prompt for your agent",
+                "Paste setup instructions into a chat",
+                "✦",
+                prompt,
+                "Copy prompt",
+            ),
+            _render_install_method(
+                f"{target}-cli",
+                "Ankyr CLI",
+                "Install an individual skill",
+                ">_",
+                cli,
+                "Copy command",
+                "<p>Run from your project. Replace <code>ankyr-react</code> "
+                "with the skill you want.</p>",
+            ),
+        )
+        providers.append(
+            f'<div class="install-methods" id="install-{target}-methods"{hidden}>\n'
+            + "\n".join(methods)
+            + "\n</div>"
+        )
+    return (
+        '<fieldset class="install-providers">'
+        '<legend class="visually-hidden">Agent</legend>'
+        + "".join(choices)
+        + "</fieldset>\n"
+        + "\n".join(providers)
+    )
 
 
 def render_fragments(

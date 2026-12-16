@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ankyr-unreal",
-  "version": "1.16.4-rc",
+  "version": "1.16.10-rc",
   "description": "Ankyr Unreal Engine 5 skill and glob rule. Install with the Ankyr core plugin; prefer ankyr-cpp when also writing portable C++.",
   "author": {
     "name": "Guy Erreich"

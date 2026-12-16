@@ -302,9 +302,7 @@ def test_shell_has_placeholders_search_and_dialog() -> None:
     assert 'src="mark.svg"' not in template
     assert 'id="panel-logo"' in template
     assert 'id="add-marketplace"' in template
-    assert 'data-copy="install-cursor"' in template
     assert 'id="install"' in template
-    assert "https://github.com/GuyErreich/AI_Agents" in template
     assert "Portable agent plugins." in template
     assert "<dialog" in template
     assert 'href="styles.css"' in template
@@ -388,35 +386,70 @@ def test_channels_fragment_links_with_depth_prefixes() -> None:
 
 
 @pytest.mark.parametrize(
+    ("channel", "ref"), [("production", "main"), ("staging", "staging"), ("dev", "dev")]
+)
+def test_marketplaces_offer_four_collapsed_methods(channel: str, ref: str) -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    fragment = bc.render_fragments(catalog, channel)["marketplaces"]
+    choices, *providers = fragment.split('<div class="install-methods"')
+    assert len(providers) == 4
+    for provider, (name, target) in zip(
+        providers,
+        (
+            ("Cursor", "cursor"),
+            ("Claude Code", "claude"),
+            ("Codex", "codex"),
+            ("OpenCode", "opencode"),
+        ),
+        strict=True,
+    ):
+        hidden = "" if target == "cursor" else " hidden"
+        checked = " checked" if target == "cursor" else ""
+        assert provider.startswith(f' id="install-{target}-methods"{hidden}>')
+        assert f'aria-controls="install-{target}-methods"{checked}>' in choices
+        assert f"<span>{name}</span>" in choices
+        assert (
+            provider.count('<details class="install-method" name="install-method">')
+            == 3
+        )
+        assert not re.search(r"<details[^>]*\bopen\b", provider)
+        for method in ("plugin", "prompt", "cli"):
+            assert f'data-copy="install-{target}-{method}"' in provider
+        assert f"Set up Ankyr for {name}" in provider
+        assert f"/tree/{ref}." in provider
+        assert f"git clone --depth 1 --branch {ref}" in provider
+        assert (
+            f"install skill ankyr-react --target {target} --scope project" in provider
+        )
+
+
+@pytest.mark.parametrize(
     ("channel", "ref"), [("production", "main"), ("staging", "staging")]
 )
-def test_marketplace_commands_select_the_release_channel(
+def test_native_marketplace_commands_select_the_release_channel(
     channel: str, ref: str
 ) -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, channel)["marketplaces"]
     assert f"claude plugin marketplace add GuyErreich/AI_Agents#{ref}" in fragment
     assert f"codex plugin marketplace add GuyErreich/AI_Agents --ref {ref}" in fragment
-    assert 'data-copy="install-claude"' in fragment
-    assert 'data-copy="install-codex"' in fragment
-    assert 'data-copy="install-dev"' not in fragment
+    assert fragment.count("build --prune") == 1
+    if channel == "staging":
+        assert "$PWD/ankyr-staging/plugins/ankyr" in fragment
+    assert (
+        f"&quot;$PWD/ankyr-{ref}/dist/opencode/ankyr&quot; .opencode/plugins/ankyr"
+        in fragment
+    )
 
 
-def test_dev_marketplace_commands_generate_local_outputs() -> None:
+def test_dev_native_marketplace_commands_build_local_outputs() -> None:
     catalog = bc.load_catalog(bc.REPO_ROOT)
     fragment = bc.render_fragments(catalog, "dev")["marketplaces"]
-    providers, dev_setup = fragment.split(
-        '<details class="install-option"><summary>Dev marketplace setup</summary>',
-        1,
-    )
-    assert "<summary>Claude Code</summary>" in providers
-    assert "<summary>Codex</summary>" in providers
-    assert "git clone --branch dev" not in providers
-    assert "git clone --branch dev" in dev_setup
-    assert "./ankyr-dev/ankyr build --prune" in dev_setup
-    assert dev_setup.rstrip().endswith("</details>")
-    assert "claude plugin marketplace add ./ankyr-dev" in fragment
-    assert "codex plugin marketplace add ./ankyr-dev" in fragment
+    assert fragment.count("./ankyr-dev/ankyr build --prune") == 4
+    assert "claude plugin marketplace add &quot;$PWD/ankyr-dev&quot;" in fragment
+    assert "codex plugin marketplace add &quot;$PWD/ankyr-dev&quot;" in fragment
+    assert "$PWD/ankyr-dev/plugins/ankyr" in fragment
+    assert "&quot;$PWD/ankyr-dev/dist/opencode/ankyr&quot;" in fragment
 
 
 def test_build_uses_root_for_data_and_template_for_assets(
@@ -469,6 +502,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
     details = bc.render_fragments(catalog)["plugins"]
     assert 'class="plugin-setup"' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
+    assert 'class="setup-method" href="' in details
+    assert '<span class="setup-method-name">Cursor</span>' in details
+    assert '<span class="setup-method-arrow" aria-hidden="true">›</span>' in details
     assert "/blob/staging/plugins/ankyr/skills/demo-skill/SKILL.md" in details
     assert "#install-in-opencode" not in details
 
@@ -478,4 +514,5 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     details = bc.render_fragments(bc.load_catalog(root, "staging"))["plugins"]
     assert "/blob/staging/README.md#install-in-opencode" in details
+    assert '<span class="setup-method-name">OpenCode</span>' in details
     assert "dist/opencode/ankyr" in details
