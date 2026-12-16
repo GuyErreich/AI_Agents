@@ -502,7 +502,7 @@ def _render_setup(plugin: Plugin) -> str:
     )
 
 
-def _render_plugin(plugin: Plugin, plugin_slugs: set[str]) -> str:
+def _render_plugin(plugin: Plugin, plugin_slugs: set[str], channel: str) -> str:
     title_id = f"{plugin.slug}-title"
     groups = "\n".join(
         group
@@ -525,6 +525,7 @@ def _render_plugin(plugin: Plugin, plugin_slugs: set[str]) -> str:
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
         f"{_render_requires(plugin, plugin_slugs)}"
         f"{_render_setup(plugin)}\n"
+        f"{_render_plugin_install(plugin, channel)}\n"
         f"{groups}\n"
         f'<p class="source"><a href="{_e(plugin.source_url)}">'
         "Source on GitHub</a></p>\n"
@@ -730,6 +731,148 @@ def _render_marketplaces(channel: str) -> str:
     )
 
 
+def _render_plugin_install(plugin: Plugin, channel: str) -> str:
+    if not plugin.setup:
+        return ""
+    ref = "main" if channel == "production" else channel
+    repository = "GuyErreich/AI_Agents"
+    source = f"https://github.com/{repository}/tree/{ref}"
+    ids = (*plugin.requires, plugin.slug)
+    names = ", ".join(ids)
+    dependencies = (
+        f" Install these required plugins first: {', '.join(plugin.requires)}."
+        if plugin.requires
+        else ""
+    )
+    local_checkout = (
+        f"Clone https://github.com/{repository} at branch {ref} "
+        "and open a terminal in the checkout."
+    )
+    if ref == "dev":
+        local_checkout += " Run ./ankyr build --prune before registering plugins."
+    guides = {name: url for name, url, _ in plugin.setup}
+    choices = []
+    methods = []
+    for agent, target in (
+        ("Cursor", "cursor"),
+        ("Claude Code", "claude"),
+        ("Codex", "codex"),
+        ("OpenCode", "opencode"),
+    ):
+        if agent not in guides:
+            continue
+        key = f"plugin-{plugin.slug}-{target}"
+        guide = guides[agent]
+        checked, hidden = ("", " hidden") if choices else (" checked", "")
+        choices.append(
+            '<label class="install-provider">'
+            '<input class="visually-hidden" type="radio" '
+            'name="plugin-install-provider" '
+            f'value="{target}" aria-controls="install-{key}-methods"{checked}>'
+            f"<span>{agent}</span></label>"
+        )
+        if target == "cursor":
+            if ref == "main":
+                prepare = (
+                    "In Cursor, open Dashboard → Settings → Plugins → Team "
+                    "Marketplaces → Import from Repo. Import "
+                    f"https://github.com/{repository}."
+                )
+                install = f"Enable these plugins in order: {names}."
+            else:
+                prepare = local_checkout
+                install = (
+                    "Link these plugin directories from the checkout under "
+                    f"~/.cursor/plugins/local/: {names}. Reload Cursor."
+                )
+        elif target == "claude":
+            if ref == "dev":
+                prepare = (
+                    f"{local_checkout}\n"
+                    "In Claude Code, run "
+                    "/plugin marketplace add /absolute/path/to/checkout"
+                )
+            else:
+                prepare = f"/plugin marketplace add {repository}#{ref}"
+            install = "\n".join(f"/plugin install {slug}@ankyr" for slug in ids)
+        elif target == "codex":
+            if ref == "dev":
+                prepare = (
+                    f"{local_checkout}\n"
+                    "codex plugin marketplace add /absolute/path/to/checkout"
+                )
+            else:
+                prepare = f"codex plugin marketplace add {repository} --ref {ref}"
+            install = "\n".join(f"codex plugin add {slug}@ankyr" for slug in ids)
+        else:
+            prepare = (
+                f"{local_checkout} Choose project scope (.opencode/plugins/ in your "
+                "target project) or user scope (~/.config/opencode/plugins/)."
+            )
+            install = (
+                f"Copy these packages from dist/opencode/ in order: {names}. "
+                "Add each package directory to the plugins array in the scope's "
+                "opencode.jsonc. Add bundled instructions.md files to instructions."
+            )
+        prompt = (
+            f"Install the full {plugin.slug} plugin for {agent} from {source}."
+            f"{dependencies} Ask for project or user scope if I haven't specified "
+            f"and the agent supports both. Follow {guide} and use native plugin setup. "
+            "Apply the companion files for the plugins installed, then verify "
+            "what the agent discovers."
+        )
+        if ref == "dev":
+            prompt += " Build the provider files before registering local plugins."
+        if target == "cursor" and ref != "main":
+            prompt += " Use Cursor's local plugin setup for this branch."
+        note = (
+            f'<p><a href="{_e(guide)}">{agent} plugin setup guide</a> '
+            "with companion file instructions.</p>"
+        )
+        methods.append(
+            f'<div class="install-methods" id="install-{key}-methods"{hidden}>'
+            + _render_install_method(
+                f"{key}-instructions",
+                "Install instructions",
+                f"Set up {plugin.slug} in {agent}",
+                ">_",
+                f"{prepare}\n\n{install}",
+                "Copy instructions",
+                note,
+                group="plugin-install-method",
+            )
+            + _render_install_method(
+                f"{key}-prompt",
+                "Prompt for your agent",
+                "Paste the instructions into a chat",
+                "✦",
+                prompt,
+                "Copy prompt",
+                group="plugin-install-method",
+            )
+            + "</div>"
+        )
+    skills_guide = guides.get("Skills only")
+    skills_option = (
+        f'<p class="source"><a href="{_e(skills_guide)}">'
+        "Install individual skills</a></p>"
+        if skills_guide
+        else ""
+    )
+    return (
+        '<template class="plugin-install-options">'
+        '<fieldset class="install-providers">'
+        '<legend class="visually-hidden">Agent</legend>'
+        + "".join(choices)
+        + "</fieldset>"
+        + "".join(methods)
+        + skills_option
+        + "</template>"
+        if choices
+        else ""
+    )
+
+
 def _render_skill_install(channel: str) -> str:
     ref = "main" if channel == "production" else channel
     repository = "https://github.com/GuyErreich/AI_Agents"
@@ -804,7 +947,7 @@ def render_fragments(
     version = f"v{catalog.version}" if catalog.version else ""
     plugin_slugs = {plugin.slug for plugin in catalog.plugins}
     details = "\n".join(
-        _render_plugin(plugin, plugin_slugs) for plugin in catalog.plugins
+        _render_plugin(plugin, plugin_slugs, channel) for plugin in catalog.plugins
     )
     return {
         "version": _e(version),
