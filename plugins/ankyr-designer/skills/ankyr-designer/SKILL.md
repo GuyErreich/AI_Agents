@@ -40,6 +40,11 @@ right after any worktree Setup step and before every implementation step.
 When the host delegates to subagents, the `designer` agent can produce the brief;
 the parent agent still owns implementation after acceptance.
 
+When the host has **no Plan mode**, put the brief in `plan.md` at the workspace
+root — as the Design step of the general plan when it exists, otherwise create
+the file with a Setup step followed by Design — and stop for the user to review
+before implementation. `plan.md` is never committed unless the user asks.
+
 ## Process (fixed order)
 
 1. **Job** — one sentence: what the person came to finish.
