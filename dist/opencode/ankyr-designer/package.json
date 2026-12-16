@@ -1,6 +1,6 @@
 {
   "name": "opencode-ankyr-designer",
-  "version": "1.16.10-rc",
+  "version": "1.16.13-rc",
   "type": "module",
   "exports": {
     ".": "./index.ts"
