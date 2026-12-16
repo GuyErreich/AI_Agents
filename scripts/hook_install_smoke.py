@@ -11,7 +11,7 @@
 """Clean-clone hook install smoke test.
 
 Copies only ``plugins/ankyr-review`` into a scratch local-plugins dir (no repo
-root pyproject/uv.lock/.venv) and drives each hooks.json command with sample
+root pyproject/uv.lock/.venv) and drives each Cursor-declared hook command with sample
 stdin JSON. Modes:
 
 - ``uv``: PATH must include uv (or we install nothing — require preinstalled).
@@ -55,7 +55,9 @@ SAMPLE_PAYLOADS: dict[str, dict[str, object]] = {
 
 
 def _load_hook_commands(plugin_root: Path) -> list[tuple[str, str]]:
-    hooks_path = plugin_root / "hooks" / "hooks.json"
+    manifest_path = plugin_root / ".cursor-plugin" / "plugin.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    hooks_path = plugin_root / manifest.get("hooks", "hooks/hooks.json")
     hooks = json.loads(hooks_path.read_text(encoding="utf-8"))
     events = hooks.get("hooks") or {}
     out: list[tuple[str, str]] = []
@@ -144,8 +146,12 @@ def run_smoke(*, mode: str) -> int:
             print(f"unknown mode: {mode}", file=sys.stderr)
             return 1
 
+        commands = _load_hook_commands(plugin_dst)
+        if not commands:
+            print("No Cursor hooks found for the install smoke test", file=sys.stderr)
+            return 1
         failures = 0
-        for event, command in _load_hook_commands(plugin_dst):
+        for event, command in commands:
             script = _script_from_command(command)
             payload = dict(SAMPLE_PAYLOADS.get(script, {"workspace_roots": []}))
             payload["workspace_roots"] = [str(workspace)]

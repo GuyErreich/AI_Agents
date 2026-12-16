@@ -360,6 +360,13 @@ const reviewDetail = detail(
   ],
 );
 
+const reviewSetup = el("section", { className: "plugin-setup" });
+reviewSetup.appendChild(el("a", {
+  attrs: { href: "https://example.invalid/setup#claude" },
+  text: "Claude Code",
+}));
+reviewDetail.appendChild(reviewSetup);
+
 const dialog = el("dialog", { id: "panel" });
 const closeButton = el("button", { id: "panel-close" });
 const panelTitle = el("h2", { id: "panel-title" });
@@ -401,6 +408,35 @@ for (const node of [
 ]) {
   body.appendChild(node);
 }
+
+const install = el("dialog", { id: "install" });
+const addMarketplace = el("button", { id: "add-marketplace" });
+const installStatus = el("p", { id: "install-status" });
+install.appendChild(installStatus);
+install.appendChild(el("button", { id: "install-close" }));
+const installProviders = ["cursor", "claude", "codex"].map((provider, index) => {
+  const id = `install-${provider}-methods`;
+  const radio = el("input", {
+    attrs: { name: "install-provider", "aria-controls": id },
+    value: provider,
+    checked: index === 0,
+  });
+  const methods = el("div", { id, hidden: index !== 0 });
+  const cards = ["plugin", "prompt", "cli"].map(() =>
+    el("details", {
+      className: "install-method",
+      attrs: { name: "install-method" },
+    })
+  );
+  for (const card of cards) {
+    methods.appendChild(card);
+  }
+  install.appendChild(radio);
+  install.appendChild(methods);
+  return { radio, methods, cards };
+});
+body.appendChild(addMarketplace);
+body.appendChild(install);
 
 const location = { pathname: "/", search: "", hash: "" };
 const history = {
@@ -536,6 +572,11 @@ assert(
   panelSource.getAttribute("href") === "https://example.invalid/ankyr-review",
   "source link should follow the plugin",
 );
+assert(
+  panelBody.querySelector(".plugin-setup a").getAttribute("href") ===
+    "https://example.invalid/setup#claude",
+  "opening a plugin panel should preserve its setup link",
+);
 assert(!panelKinds.hidden, "several kinds should show the tabs");
 assert(
   visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
@@ -557,6 +598,35 @@ reviewCard.querySelector(".card").dispatch("click");
 assert(
   shownGroups().join(",") === "skills,hooks,scripts",
   `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
+);
+
+coreCard.querySelector(".card").dispatch("click");
+assert(!panelBody.querySelector(".plugin-setup"), "setup must follow the active plugin");
+
+addMarketplace.dispatch("click");
+assert(install.open, "marketplace button should open the picker");
+assert(!installProviders[0].methods.hidden, "Cursor should be initially visible");
+installStatus.textContent = "Copied to clipboard.";
+select(installProviders.map(({ radio }) => radio), "codex");
+assert(
+  installProviders.map(({ methods }) => methods.hidden).join(",") === "true,true,false",
+  "the picker should show only the selected provider",
+);
+assert(installStatus.textContent === "", "provider changes should clear copy feedback");
+
+const cursorMethods = installProviders[0].cards;
+installStatus.textContent = "Copied to clipboard.";
+cursorMethods[0].open = true;
+cursorMethods[0].dispatch("toggle");
+assert(
+  installStatus.textContent === "",
+  "opening a method should clear the copy feedback",
+);
+install.close();
+addMarketplace.dispatch("click");
+assert(
+  cursorMethods.every((card) => !card.open),
+  "reopening the picker should collapse the previous method",
 );
 
 console.log("catalog filters ok");

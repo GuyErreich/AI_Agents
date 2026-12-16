@@ -1,40 +1,89 @@
-name: Manual Semver Promotion
+name: Semver Promotion
 
 on:
+  push:
+    tags: ["*.*.*-dev"]
   workflow_dispatch:
     inputs:
       from_tag:
-        description: "Tag to promote (e.g. 1.0.0-dev)"
+        description: Source tag to promote
         required: true
         type: string
       to_branch:
-        description: "Target branch"
+        description: Target branch
         required: true
         default: staging
         type: choice
-        options:
-          - staging
-          - main
+        options: [staging, main]
       dry_run:
-        description: "Validate without performing changes"
-        required: false
+        description: Prepare and validate without publishing
         default: false
         type: boolean
 
+concurrency:
+  group: promotion-${{ inputs.to_branch || 'staging' }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+
+env:
+  SOURCE_TAG: ${{ inputs.from_tag || github.ref_name }}
+  TARGET_BRANCH: ${{ inputs.to_branch || 'staging' }}
 
 jobs:
-  promote:
-    name: Promote tag
+  prepare:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/dev'
+    name: Prepare and validate release
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout workflow tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Checkout source tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ format('refs/tags/{0}', env.SOURCE_TAG) }}
           fetch-depth: 0
           persist-credentials: false
+          path: promotion-source
+
+      - name: Prepare and validate the release candidate
+        uses: ./.github/actions/prepare-release
+        with:
+          root: promotion-source
+          source-tag: ${{ env.SOURCE_TAG }}
+          branch: ${{ env.TARGET_BRANCH }}
+          artifact: ${{ runner.temp }}/promotion
+
+      - name: Upload validated release candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validated-promotion
+          path: ${{ runner.temp }}/promotion
+          if-no-files-found: error
+
+  publish:
+    if: ${{ !inputs.dry_run }}
+    needs: prepare
+    name: Publish the prepared release commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workflow tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the validated release candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: validated-promotion
+          path: ${{ runner.temp }}/promotion
 
       - name: Get GitHub App Token
         uses: ./.github/actions/app-authentication
@@ -43,40 +92,54 @@ jobs:
           client-id: ${{ vars.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
 
-      - name: Configure Git for App
+      - name: Publish the validated tree
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ARTIFACT: ${{ runner.temp }}/promotion
+          APP_NAME: ${{ steps.app-token.outputs.user-name }}
+          APP_EMAIL: ${{ steps.app-token.outputs.user-email }}
         run: |
-          git config user.name "${{ steps.app-token.outputs.user-name }}"
-          git config user.email "${{ steps.app-token.outputs.user-email }}"
-          git remote set-url origin "https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/${{ github.repository }}.git"
-
-      - name: Validate promotion (dry run)
-        if: ${{ inputs.dry_run }}
-        uses: GuyErreich/Action-Semver-Control@v1
-        with:
-          action: promote
-          to_branch: ${{ inputs.to_branch }}
-          from_tag: ${{ inputs.from_tag }}
-          dry_run: "true"
-          github-token: ${{ steps.app-token.outputs.token }}
-          signed-commits: "true"
-
-      - name: Execute Promotion
-        if: ${{ !inputs.dry_run }}
-        uses: GuyErreich/Action-Semver-Control@v1
-        with:
-          action: promote
-          to_branch: ${{ inputs.to_branch }}
-          from_tag: ${{ inputs.from_tag }}
-          github-token: ${{ steps.app-token.outputs.token }}
-          signed-commits: "true"
-
-      - name: Summary
-        if: always()
-        run: |
-          {
-            echo "### Promotion"
-            echo "Source tag: \`${{ inputs.from_tag }}\`"
-            echo "Target branch: \`${{ inputs.to_branch }}\`"
-            echo "Dry run: \`${{ inputs.dry_run }}\`"
-            echo "Job status: \`${{ job.status }}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          gh auth setup-git
+          git fetch --tags --force origin
+          candidate="$ARTIFACT/candidate.json"
+          source_tag=$(jq -r .source_tag "$candidate")
+          source=$(jq -r .source "$candidate")
+          base=$(jq -r .base "$candidate")
+          tree=$(jq -r .tree "$candidate")
+          version=$(jq -r .version "$candidate")
+          repo="$GITHUB_REPOSITORY"
+          scratch="ankyr-promotion-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # Rebuilding the index proves the shipped tree is the tested tree.
+          test "$(git rev-parse "refs/tags/$source_tag^{commit}")" = "$source"
+          git read-tree "$source"
+          git apply --cached --binary "$ARTIFACT/candidate.patch"
+          test "$(git write-tree)" = "$tree"
+          current=$(gh api "repos/$repo/git/ref/heads/$TARGET_BRANCH" --jq .object.sha)
+          if [ "$(gh api "repos/$repo/git/commits/$current" --jq .tree.sha)" = "$tree" ]; then
+            # A previous run advanced the branch; finish by tagging that commit.
+            sha="$current"
+          else
+            # Upload the validated objects, then let GitHub sign the release commit.
+            promise=$(git -c user.name="$APP_NAME" -c user.email="$APP_EMAIL" \
+              commit-tree "$tree" -p "$base" \
+              -m "chore(release): promote $source_tag to $version" \
+              -m "Source: $source")
+            git push origin "$promise:refs/tags/$scratch"
+            payload=$(jq -n \
+              --arg message "chore(release): promote $source_tag to $version" \
+              --arg tree "$tree" --arg parent "$base" \
+              '{message: $message, tree: $tree, parents: [$parent]}')
+            sha=$(printf '%s' "$payload" | gh api "repos/$repo/git/commits" \
+              --input - --jq .sha)
+            gh api -X PATCH "repos/$repo/git/refs/heads/$TARGET_BRANCH" \
+              -f sha="$sha" -F force=false
+            gh api -X DELETE "repos/$repo/git/refs/tags/$scratch"
+          fi
+          existing=$(gh api "repos/$repo/git/ref/tags/$version" \
+            --jq .object.sha 2>/dev/null || true)
+          if [ "$existing" = "$sha" ]; then
+            echo "Release $version is already tagged."
+            exit 0
+          fi
+          gh api "repos/$repo/git/refs" -f ref="refs/tags/$version" -f sha="$sha"

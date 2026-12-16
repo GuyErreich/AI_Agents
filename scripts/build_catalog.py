@@ -5,8 +5,9 @@
 
 """Build the static plugin catalog published on GitHub Pages.
 
-Reads the marketplace manifest, each plugin manifest, the frontmatter of every
-skill, rule, and agent, and the plugin hook table, then fills the hand-written
+Reads the canonical marketplace and plugin metadata (``marketplace.yaml`` and
+``plugins/<name>/plugin.yaml``), the frontmatter of every skill, rule, and
+agent, and the neutral plugin hook table, then fills the hand-written
 shell in ``catalog/`` (placeholders for the plugin index and detail sections)
 and writes ``site/index.html`` plus copies of the CSS, script, and plugin logos.
 Nothing is hand-written per plugin, so the page cannot drift from the tree it
@@ -21,21 +22,27 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 import re
 import shutil
 import sys
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
+from urllib.parse import quote
+
+import yaml
 
 from frontmatter import parse_frontmatter as _parse_frontmatter_impl
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = REPO_ROOT / "site"
 TEMPLATE_DIR = REPO_ROOT / "catalog"
-MARKETPLACE_REL = Path(".cursor-plugin") / "marketplace.json"
+MARKETPLACE_REL = Path("marketplace.yaml")
+PLUGIN_REL = Path("plugin.yaml")
+HOOKS_REL = Path("hooks") / "hooks.yaml"
+PYPROJECT_REL = Path("pyproject.toml")
 DEFAULT_SOURCE_REF = "dev"
 DEFAULT_CHANNEL = "dev"
 CHANNEL_ORDER: tuple[str, ...] = ("production", "staging", "dev")
@@ -45,12 +52,18 @@ CHANNEL_LABELS: dict[str, str] = {
     "dev": "Dev",
 }
 PLACEHOLDER_RE = re.compile(r"<!-- catalog:([a-z]+) -->")
-PLACEHOLDERS: tuple[str, ...] = ("version", "channels", "grid", "plugins")
+PLACEHOLDERS: tuple[str, ...] = (
+    "version",
+    "channels",
+    "grid",
+    "plugins",
+    "marketplaces",
+)
 ASSET_FILES: tuple[str, ...] = ("styles.css", "catalog.js")
 LOGO_SCHEMES: tuple[str, ...] = ("dark", "light")
 
-# Shelf order is fixed here; the order of plugins inside a shelf follows the
-# marketplace manifest.
+# Shelf order is fixed here; the order of plugins inside a shelf follows
+# the canonical marketplace plugin order.
 SHELF_ORDER: tuple[str, ...] = ("Core", "Workflow", "Stacks")
 SHELF_BY_PLUGIN: dict[str, str] = {
     "ankyr": "Core",
@@ -79,6 +92,7 @@ class Supply:
 
     name: str
     description: str
+    source_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -94,6 +108,8 @@ class Plugin:
     rules: tuple[Supply, ...]
     agents: tuple[Supply, ...]
     hooks: tuple[Supply, ...]
+    setup: tuple[tuple[str, str, str], ...] = ()
+    requires: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,38 +138,64 @@ def _rel(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def _load_object(path: Path, root: Path) -> dict[str, object]:
+def _load_yaml(path: Path, root: Path) -> dict[str, object]:
     try:
-        data: object = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise CatalogError(f"missing {_rel(path, root)}") from None
-    except json.JSONDecodeError as exc:
-        raise CatalogError(f"invalid JSON {_rel(path, root)}: {exc}") from exc
+    try:
+        data: object = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise CatalogError(f"invalid YAML {_rel(path, root)}: {exc}") from exc
     if not isinstance(data, dict):
         raise CatalogError(f"{_rel(path, root)}: root must be an object")
     return cast(dict[str, object], data)
+
+
+def _project_version(root: Path) -> str:
+    """Return the version from ``pyproject.toml`` under ``root``."""
+    path = root / PYPROJECT_REL
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise CatalogError(f"missing {_rel(path, root)}") from None
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise CatalogError(f"invalid TOML {_rel(path, root)}: {exc}") from exc
+    project = data.get("project")
+    if not isinstance(project, dict):
+        raise CatalogError(f"{_rel(path, root)}: project must be an object")
+    return _text(project.get("version"))
 
 
 def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
-def _read_supply(path: Path, root: Path, *, fallback_name: str) -> Supply:
+def _read_supply(
+    path: Path, root: Path, *, fallback_name: str, source_url: str = ""
+) -> Supply:
     meta = parse_frontmatter(path.read_text(encoding="utf-8"))
     description = first_sentence(meta.get("description", ""))
     if not description:
         raise CatalogError(f"{_rel(path, root)}: missing frontmatter description")
-    return Supply(name=meta.get("name") or fallback_name, description=description)
+    return Supply(meta.get("name") or fallback_name, description, source_url)
 
 
 def _by_name(items: Sequence[Supply]) -> tuple[Supply, ...]:
     return tuple(sorted(items, key=lambda item: item.name))
 
 
-def _load_skills(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
+def _load_skills(plugin_dir: Path, root: Path, source_base: str) -> tuple[Supply, ...]:
     return _by_name(
         [
-            _read_supply(path, root, fallback_name=path.parent.name)
+            _read_supply(
+                path,
+                root,
+                fallback_name=path.parent.name,
+                source_url=f"{source_base}/{quote(_rel(path, root))}",
+            )
             for path in sorted((plugin_dir / "skills").rglob("SKILL.md"))
         ]
     )
@@ -177,14 +219,11 @@ def _load_agents(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
     )
 
 
-def _load_hooks(
-    plugin_dir: Path, manifest: dict[str, object], root: Path
-) -> tuple[Supply, ...]:
-    hooks_rel = _text(manifest.get("hooks"))
-    if not hooks_rel:
+def _load_hooks(plugin_dir: Path, root: Path) -> tuple[Supply, ...]:
+    hooks_path = plugin_dir / HOOKS_REL
+    if not hooks_path.is_file():
         return ()
-    hooks_path = plugin_dir / hooks_rel
-    events = _load_object(hooks_path, root).get("hooks")
+    events = _load_yaml(hooks_path, root).get("hooks")
     if not isinstance(events, dict):
         raise CatalogError(f"{_rel(hooks_path, root)}: hooks must be an object")
     hooks: list[Supply] = []
@@ -202,53 +241,91 @@ def _load_hooks(
 
 
 def _load_plugin(
-    entry: dict[str, object],
+    slug: str,
     plugin_root: Path,
     root: Path,
     source_ref: str = DEFAULT_SOURCE_REF,
 ) -> Plugin:
-    slug = _text(entry.get("name"))
-    source = _text(entry.get("source"))
-    if not slug or not source:
-        raise CatalogError("marketplace plugin needs both name and source")
     shelf = SHELF_BY_PLUGIN.get(slug)
     if shelf is None:
         raise CatalogError(f"plugin {slug!r} has no shelf in SHELF_BY_PLUGIN")
-    plugin_dir = plugin_root / source
-    manifest = _load_object(plugin_dir / ".cursor-plugin" / "plugin.json", root)
-    repository = _text(manifest.get("repository")).rstrip("/")
+    plugin_dir = plugin_root / slug
+    meta = _load_yaml(plugin_dir / PLUGIN_REL, root)
+    declared = _text(meta.get("name"))
+    if declared != slug:
+        raise CatalogError(
+            f"{_rel(plugin_dir / PLUGIN_REL, root)}: name {declared!r} != {slug!r}"
+        )
+    repository = _text(meta.get("repository")).rstrip("/")
+    source_base = f"{repository}/blob/{source_ref}"
+    readme = f"{source_base}/README.md"
+    delivery = (
+        (
+            "Cursor",
+            "install-in-cursor",
+            plugin_dir / ".cursor-plugin/plugin.json",
+            "Import the marketplace and enable this plugin.",
+        ),
+        (
+            "Claude Code",
+            "install-in-claude-code",
+            plugin_dir / ".claude-plugin/plugin.json",
+            f"Install {slug}@ankyr and apply its companion rules.",
+        ),
+        (
+            "Codex",
+            "install-in-codex",
+            plugin_dir / "plugin.json",
+            f"Install {slug}@ankyr and apply its companion instructions or agents.",
+        ),
+        (
+            "OpenCode",
+            "install-in-opencode",
+            root / "dist/opencode" / slug / "package.json",
+            f"Register dist/opencode/{slug} in opencode.jsonc.",
+        ),
+        (
+            "Skills only",
+            "install-skills-in-any-agent",
+            root / "scripts/install_skills.py",
+            f"Run ./ankyr install skill --plugin {slug} and choose your targets.",
+        ),
+    )
+    requires = meta.get("requires")
     return Plugin(
         slug=slug,
-        display_name=_text(manifest.get("displayName")) or slug,
-        description=_text(manifest.get("description")),
+        display_name=_text(meta.get("displayName")) or slug,
+        description=_text(meta.get("description")),
         shelf=shelf,
-        source_url=f"{repository}/tree/{source_ref}/plugins/{source}",
-        skills=_load_skills(plugin_dir, root),
+        source_url=f"{repository}/tree/{source_ref}/plugins/{slug}",
+        skills=_load_skills(plugin_dir, root, source_base),
         rules=_load_rules(plugin_dir, root),
         agents=_load_agents(plugin_dir, root),
-        hooks=_load_hooks(plugin_dir, manifest, root),
+        hooks=_load_hooks(plugin_dir, root),
+        setup=tuple(
+            (name, f"{readme}#{anchor}", instruction)
+            for name, anchor, artifact, instruction in delivery
+            if artifact.is_file()
+        ),
+        requires=tuple(_text(item) for item in requires)
+        if isinstance(requires, list)
+        else (),
     )
 
 
 def load_catalog(
     root: Path = REPO_ROOT, source_ref: str = DEFAULT_SOURCE_REF
 ) -> Catalog:
-    """Read the marketplace under ``root`` and return every plugin it lists."""
-    marketplace = _load_object(root / MARKETPLACE_REL, root)
-    raw_metadata = marketplace.get("metadata")
-    metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
-    plugin_root = root / (_text(metadata.get("pluginRoot")) or ".")
-    entries = marketplace.get("plugins")
-    if not isinstance(entries, list) or not entries:
+    """Read the canonical marketplace under ``root`` and list every plugin."""
+    marketplace = _load_yaml(root / MARKETPLACE_REL, root)
+    plugin_root = root / (_text(marketplace.get("pluginRoot")) or ".")
+    order = marketplace.get("pluginOrder")
+    slugs = [_text(entry) for entry in order] if isinstance(order, list) else []
+    slugs = [slug for slug in slugs if slug]
+    if not slugs:
         raise CatalogError(f"{MARKETPLACE_REL.as_posix()}: no plugins listed")
-    plugins = tuple(
-        _load_plugin(entry, plugin_root, root, source_ref)
-        for entry in entries
-        if isinstance(entry, dict)
-    )
-    if not plugins:
-        raise CatalogError(f"{MARKETPLACE_REL.as_posix()}: no plugins listed")
-    return Catalog(version=_text(metadata.get("version")), plugins=plugins)
+    plugins = tuple(_load_plugin(slug, plugin_root, root, source_ref) for slug in slugs)
+    return Catalog(version=_project_version(root), plugins=plugins)
 
 
 def _e(value: str) -> str:
@@ -328,13 +405,20 @@ def _render_grid(plugins: Sequence[Plugin]) -> str:
     return '<ul class="grid" aria-label="Plugins">\n' + "\n".join(cards) + "\n</ul>"
 
 
+def _render_supply_name(item: Supply) -> str:
+    name = f"<code>{_e(item.name)}</code>"
+    if item.source_url:
+        return f'<a href="{_e(item.source_url)}">{name}</a>'
+    return name
+
+
 def _render_group(title: str, supplies: Sequence[Supply]) -> str:
     if not supplies:
         return ""
     kind = title.lower()
     rows = "\n".join(
         f'<div class="supply">'
-        f'<p class="supply-name"><code>{_e(item.name)}</code></p>'
+        f'<p class="supply-name">{_render_supply_name(item)}</p>'
         f'<p class="supply-desc">{_e(item.description)}</p>'
         f"</div>"
         for item in supplies
@@ -360,6 +444,28 @@ def _script_supplies(hooks: Sequence[Supply]) -> tuple[Supply, ...]:
     )
 
 
+def _render_setup(plugin: Plugin) -> str:
+    if not plugin.setup:
+        return ""
+    items = "".join(
+        f'<a class="setup-method" href="{_e(url)}">'
+        f'<span class="setup-method-name">{_e(name)}</span>'
+        f'<span class="setup-method-desc">{_e(instruction)}</span>'
+        f'<span class="setup-method-arrow" aria-hidden="true">›</span></a>'
+        for name, url, instruction in plugin.setup
+    )
+    dependencies = (
+        f'<p class="setup-requires">Required plugins: '
+        f"{_e(', '.join(plugin.requires))}.</p>"
+        if plugin.requires
+        else ""
+    )
+    return (
+        '<section class="plugin-setup"><h3>Set up this plugin</h3>'
+        f'{dependencies}<div class="setup-methods">{items}</div></section>'
+    )
+
+
 def _render_plugin(plugin: Plugin) -> str:
     title_id = f"{plugin.slug}-title"
     groups = "\n".join(
@@ -381,6 +487,7 @@ def _render_plugin(plugin: Plugin) -> str:
         f'<p class="detail-meta">{_tag(plugin.shelf)}'
         f'<span class="detail-counts">{_e(_counts(plugin))}</span></p>\n'
         f'<p class="detail-desc">{_e(plugin.description)}</p>\n'
+        f"{_render_setup(plugin)}\n"
         f"{groups}\n"
         f'<p class="source"><a href="{_e(plugin.source_url)}">'
         "Source on GitHub</a></p>\n"
@@ -409,6 +516,181 @@ def _render_channels(channel: str) -> str:
     return '<nav class="channels" aria-label="Channel">' + "".join(parts) + "</nav>"
 
 
+def _render_install_method(
+    key: str,
+    title: str,
+    description: str,
+    icon: str,
+    content: str,
+    copy_label: str,
+    note: str = "",
+) -> str:
+    return (
+        '<details class="install-method" name="install-method">'
+        '<summary class="install-method-heading">\n'
+        f'<span class="install-method-icon" aria-hidden="true">{_e(icon)}</span>'
+        f"<span><strong>{_e(title)}</strong><small>{_e(description)}</small></span>"
+        '<span class="install-method-chevron" aria-hidden="true"></span></summary>\n'
+        f'<div class="install-method-content">{note}'
+        f'<pre class="install-repo"><code id="install-{key}">'
+        f"{_e(content)}</code></pre>\n"
+        '<button class="install-copy" type="button" '
+        f'data-copy="install-{key}">{_e(copy_label)}</button>\n</div></details>'
+    )
+
+
+def _render_marketplaces(channel: str) -> str:
+    repository = "GuyErreich/AI_Agents"
+    repository_url = f"https://github.com/{repository}"
+    ref = "main" if channel == "production" else channel
+    checkout = f"ankyr-{ref}"
+    clone = f"git clone --depth 1 --branch {ref} {repository_url}"
+    prepare = f"{clone} {checkout}"
+    dev = channel == "dev"
+    if dev:
+        prepare += f" &&\n./{checkout}/ankyr build --prune"
+
+    cursor = repository_url
+    cursor_note = (
+        "<p>In Cursor, open <strong>Dashboard → Settings → Plugins</strong>, "
+        "then choose <strong>Team Marketplaces → Import from Repo</strong> "
+        "and paste this URL.</p>"
+    )
+    cursor_copy_label = "Copy repo URL"
+    if channel != "production":
+        cursor = (
+            f"{prepare} &&\n"
+            'mkdir -p "$HOME/.cursor/plugins/local" &&\n'
+            f'ln -s "$PWD/{checkout}/plugins/ankyr" "$HOME/.cursor/plugins/local/ankyr"'
+        )
+        cursor_note = (
+            "<p>Run from a directory for local checkouts, then reload Cursor. "
+            "Team marketplace imports use <code>main</code>.</p>"
+        )
+        cursor_copy_label = "Copy setup commands"
+
+    claude = f"claude plugin marketplace add {repository}#{ref}"
+    codex = f"codex plugin marketplace add {repository} --ref {ref}"
+    checkout_note = ""
+    if dev:
+        claude = f'{prepare} &&\nclaude plugin marketplace add "$PWD/{checkout}"'
+        codex = f'{prepare} &&\ncodex plugin marketplace add "$PWD/{checkout}"'
+        checkout_note = "<p>Run from a directory for local checkouts.</p>"
+
+    opencode_build = prepare
+    if not dev:
+        opencode_build = f"{prepare} &&\n./{checkout}/ankyr build --prune"
+    opencode = (
+        f"{opencode_build} &&\n"
+        "mkdir -p .opencode/plugins &&\n"
+        f'cp -R "$PWD/{checkout}/dist/opencode/ankyr" .opencode/plugins/ankyr'
+    )
+    opencode_note = (
+        "<p>Add <code>./.opencode/plugins/ankyr</code> to <code>plugins</code> "
+        "in <code>opencode.jsonc</code>. Repeat the copy for each plugin you "
+        "want and add its <code>instructions.md</code> for always-on rules.</p>"
+    )
+
+    choices = []
+    providers = []
+    for target, label, native, native_note, copy_label, anchor in (
+        (
+            "cursor",
+            "Cursor",
+            cursor,
+            cursor_note,
+            cursor_copy_label,
+            "install-in-cursor",
+        ),
+        (
+            "claude",
+            "Claude Code",
+            claude,
+            checkout_note,
+            "Copy command",
+            "install-in-claude-code",
+        ),
+        ("codex", "Codex", codex, checkout_note, "Copy command", "install-in-codex"),
+        (
+            "opencode",
+            "OpenCode",
+            opencode,
+            opencode_note,
+            "Copy setup commands",
+            "install-in-opencode",
+        ),
+    ):
+        selected = target == "cursor"
+        checked = " checked" if selected else ""
+        hidden = "" if selected else " hidden"
+        choices.append(
+            '<label class="install-provider">'
+            f'<input class="visually-hidden" type="radio" name="install-provider" '
+            f'value="{target}" aria-controls="install-{target}-methods"{checked}>'
+            f"<span>{label}</span></label>"
+        )
+        readme = f"{repository_url}/blob/{ref}/README.md"
+        prompt = (
+            f"Set up Ankyr for {label} from {repository_url}/tree/{ref}. "
+            "Ask which plugins or skills I want and whether to use project or user "
+            "scope if I haven't specified. Follow the README for this ref. Use the "
+            "native plugin setup for full plugins and the Ankyr CLI for individual "
+            "skills. Apply the companion files and verify what the agent discovers."
+        )
+        if dev:
+            prompt += " Build the provider files before registering a local plugin."
+        if target == "cursor" and channel != "production":
+            prompt += " Use Cursor's local plugin setup for this branch."
+        cli = (
+            "ankyr_source=$(mktemp -d) &&\n"
+            f'{clone} "$ankyr_source" &&\n'
+            '"$ankyr_source/ankyr" install skill ankyr-react '
+            f"--target {target} --scope project"
+        )
+        native_note += f'<p><a href="{readme}#{anchor}">Plugin setup guide</a></p>'
+        methods = (
+            _render_install_method(
+                f"{target}-plugin",
+                "Native plugin setup",
+                "Enable full plugins",
+                "⊞",
+                native,
+                copy_label,
+                native_note,
+            ),
+            _render_install_method(
+                f"{target}-prompt",
+                "Prompt for your agent",
+                "Paste setup instructions into a chat",
+                "✦",
+                prompt,
+                "Copy prompt",
+            ),
+            _render_install_method(
+                f"{target}-cli",
+                "Ankyr CLI",
+                "Install an individual skill",
+                ">_",
+                cli,
+                "Copy command",
+                "<p>Run from your project. Replace <code>ankyr-react</code> "
+                "with the skill you want.</p>",
+            ),
+        )
+        providers.append(
+            f'<div class="install-methods" id="install-{target}-methods"{hidden}>\n'
+            + "\n".join(methods)
+            + "\n</div>"
+        )
+    return (
+        '<fieldset class="install-providers">'
+        '<legend class="visually-hidden">Agent</legend>'
+        + "".join(choices)
+        + "</fieldset>\n"
+        + "\n".join(providers)
+    )
+
+
 def render_fragments(
     catalog: Catalog, channel: str = DEFAULT_CHANNEL
 ) -> dict[str, str]:
@@ -420,6 +702,7 @@ def render_fragments(
         "channels": _render_channels(channel),
         "grid": _render_grid(catalog.plugins),
         "plugins": details,
+        "marketplaces": _render_marketplaces(channel),
     }
 
 

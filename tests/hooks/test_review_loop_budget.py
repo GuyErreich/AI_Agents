@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import pytest
+import review_loop_budget as budget
 from _cost import (
     cold_projection,
     estimate_transcript,
@@ -20,9 +21,7 @@ from _cost import (
 )
 from review_loop_budget import decide_subagent_start
 
-PLUGIN_ROOT = (
-    Path(__file__).resolve().parents[2] / "plugins" / "ankyr-review"
-)
+PLUGIN_ROOT = Path(__file__).resolve().parents[2] / "plugins" / "ankyr-review"
 PRICING_PATH = (
     PLUGIN_ROOT
     / "skills"
@@ -30,6 +29,66 @@ PRICING_PATH = (
     / "assets"
     / "pricing.default.json"
 )
+
+
+@pytest.mark.parametrize(
+    ("tool_input", "blocked"),
+    [
+        ({"subagent_type": "ankyr-review:pr-reviewer"}, True),
+        ({"agent_type": "pr-fixer"}, True),
+        ({"agent_type": "explorer"}, False),
+    ],
+)
+def test_native_pre_tool_budget_blocks_only_review_agents(
+    tool_input: dict[str, str],
+    blocked: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(
+        budget,
+        "read_stdin_json",
+        lambda: {"hook_event_name": "PreToolUse", "tool_input": tool_input},
+    )
+    monkeypatch.setattr(
+        budget, "load_state", lambda: {"active": True, "escalation_pending": True}
+    )
+    assert budget.main() == 0
+    output = capsys.readouterr().out
+    if blocked:
+        assert json.loads(output)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    else:
+        assert output == ""
+
+
+@pytest.mark.parametrize("provider", ["claude", "codex"])
+def test_native_subagent_transcript_counts_tokens(
+    provider: str, tmp_path: Path, pricing: dict
+) -> None:
+    transcript = tmp_path / "subagent.jsonl"
+    rows = []
+    for role, text in (
+        ("user", "Check the installed review hook in this isolated repository."),
+        ("assistant", "The requested hook decisions were observed in this fixture."),
+    ):
+        if provider == "claude":
+            message = {"role": role, "content": [{"type": "text", "text": text}]}
+            rows.append({"type": role, "message": message})
+        else:
+            kind = "input_text" if role == "user" else "output_text"
+            payload = {
+                "type": "message",
+                "role": role,
+                "content": [{"type": kind, "text": text}],
+            }
+            rows.append({"type": "response_item", "payload": payload})
+    transcript.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+
+    cost = estimate_transcript(transcript, pricing)
+
+    assert cost.turns == 1
+    assert cost.tokens_in_est > 0
+    assert cost.tokens_out_est > 0
 
 
 @pytest.fixture
@@ -962,10 +1021,7 @@ class TestDurableClosedLedger:
         assert second["seeded_from_ledger"] is True
         assert len(second["closed_findings"]) == 1
         assert second["closed_findings"][0]["signature"] == "sig-seed-1"
-        assert (
-            second["closed_findings"][0]["fix_shape"]
-            == "added dispose in useEffect"
-        )
+        assert second["closed_findings"][0]["fix_shape"] == "added dispose in useEffect"
 
     def test_append_persists_across_fresh_start(self, tmp_path: Path) -> None:
         from _loop_state import (
@@ -991,7 +1047,9 @@ class TestDurableClosedLedger:
             root=tmp_path,
         )
         memory = load_pr_closed_memory(7, tmp_path)
-        assert any(e.get("signature") == "persist-sig" for e in memory["closed_findings"])
+        assert any(
+            e.get("signature") == "persist-sig" for e in memory["closed_findings"]
+        )
 
         again = start_loop_state(
             pr_number=7,
@@ -1003,9 +1061,7 @@ class TestDurableClosedLedger:
             e.get("signature") == "persist-sig" for e in again["closed_findings"]
         )
 
-    def test_short_circuit_only_on_matching_fingerprint(
-        self, tmp_path: Path
-    ) -> None:
+    def test_short_circuit_only_on_matching_fingerprint(self, tmp_path: Path) -> None:
         from _loop_state import (
             mark_run_outcome,
             should_short_circuit_confirm,
@@ -1288,9 +1344,7 @@ class TestPostFixVerifyFilter:
         assert keep[0]["severity"] == "Critical"
         assert defer == []
 
-    def test_verify_surface_paths_strips_line(
-        self, tmp_path: Path
-    ) -> None:
+    def test_verify_surface_paths_strips_line(self, tmp_path: Path) -> None:
         from _loop_state import (
             append_closed_finding,
             start_loop_state,
@@ -1360,7 +1414,9 @@ class TestRuntimeDirOutsideCursor:
 
         legacy = tmp_path / ".cursor" / "review-loop"
         legacy.mkdir(parents=True)
-        (legacy / "preferences.json").write_text('{"max_rounds": 1}\n', encoding="utf-8")
+        (legacy / "preferences.json").write_text(
+            '{"max_rounds": 1}\n', encoding="utf-8"
+        )
         dest = tmp_path / STATE_DIR
         dest.mkdir(parents=True)
         (dest / "preferences.json").write_text('{"max_rounds": 99}\n', encoding="utf-8")
@@ -1425,9 +1481,7 @@ class TestPreferencesLayersExclusive:
         assert prefs["max_rounds"] == 7
         assert prefs["max_usd_est"] == 4.5
 
-        state = start_loop_state(
-            pr_number=1, pr_url="u", branch="b", root=root
-        )
+        state = start_loop_state(pr_number=1, pr_url="u", branch="b", root=root)
         assert state["config_layer"] == "project"
         assert state["max_rounds"] == 7
         assert not system.exists()
@@ -1528,9 +1582,7 @@ class TestPreferencesLayersExclusive:
         root = tmp_path / "repo"
         root.mkdir()
 
-        state = start_loop_state(
-            pr_number=1, pr_url="u", branch="b", root=root
-        )
+        state = start_loop_state(pr_number=1, pr_url="u", branch="b", root=root)
         assert state["config_layer"] == "project"
         assert (root / STATE_DIR / "preferences.json").is_file()
         assert not system.exists()

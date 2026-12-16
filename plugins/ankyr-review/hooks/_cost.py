@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 
-"""Estimate tokens and dollars from Cursor agent-transcript JSONL files.
+"""Estimate tokens and dollars from agent transcript JSONL files.
 
 Cursor does not persist billed token counts. This reconstructs an estimate by
 modelling context re-send: every assistant turn re-sends prior messages. A
@@ -207,7 +207,7 @@ def _message_text(message: JsonObject) -> str:
     for block in content:
         if not isinstance(block, dict):
             continue
-        if block.get("type") == "text":
+        if block.get("type") in {"text", "input_text", "output_text"}:
             parts.append(str(block.get("text", "")))
         elif "input" in block:
             parts.append(json.dumps(block.get("input"), default=str))
@@ -295,19 +295,17 @@ def estimate_transcript(
     prior_prefix_chars = 0
 
     for row in rows:
-        role = row.get("role")
-        message = row.get("message") if isinstance(row.get("message"), dict) else row
-        if role not in {"user", "assistant"} and row.get("type") not in {
-            None,
-            "message",
-        }:
-            continue
+        if row.get("type") == "response_item":
+            message = as_object(row.get("payload"))
+        else:
+            message = as_object(row.get("message"), row)
+        role = message.get("role") or row.get("role")
         if role not in {"user", "assistant"}:
             continue
 
-        text = _message_text(message if isinstance(message, dict) else {})
+        text = _message_text(message)
         chars = len(text)
-        tool_calls += _count_tool_calls(message if isinstance(message, dict) else {})
+        tool_calls += _count_tool_calls(message)
 
         if role == "user":
             cumulative_chars += chars

@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -54,6 +54,24 @@ jobs:
           RELEASE_TAG: ${{ inputs.ref || github.ref_name }}
           CI: "1"
         run: uv run python scripts/validate_plugin.py
+
+      - name: Validate provider coverage and smoke-test the release archive
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          ./ankyr build --check --report "$scratch/coverage.json"
+          ./ankyr release bundle --out "$scratch/assets"
+          tar -xzf "$scratch/assets/"*.tar.gz -C "$scratch"
+          launcher=("$scratch"/ankyr-harness-*/ankyr)
+          mkdir "$scratch/consumer"
+          args=(--scope project --project "$scratch/consumer")
+          targets=(--target claude --target codex --target cursor --target opencode)
+          "${launcher[0]}" install skill ankyr-react "${args[@]}" "${targets[@]}"
+          "${launcher[0]}" install skill --check "${args[@]}" "${targets[@]}"
+          "${launcher[0]}" install rules --plugin ankyr "${args[@]}"
+          "${launcher[0]}" install rules --plugin ankyr --check "${args[@]}"
+          test -f "$scratch/consumer/.agents/skills/ankyr-react/references/hooks-deps.md"
 
       - name: Marketplace submission checklist
         env:
@@ -101,7 +119,7 @@ jobs:
 
       - name: Install uv
         if: matrix.mode == 'uv'
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -171,14 +189,14 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           languages: python
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4
+        uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4
 
       - name: Analyze
-        uses: github/codeql-action/analyze@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           category: "/language:python"

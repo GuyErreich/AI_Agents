@@ -30,6 +30,8 @@ type JsonObject = dict[str, JsonValue]
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 MARKETPLACE_JSON = REPO_ROOT / ".cursor-plugin" / "marketplace.json"
+CLAUDE_MARKETPLACE_JSON = REPO_ROOT / ".claude-plugin" / "marketplace.json"
+CODEX_MARKETPLACE_JSON = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
 
 VERSION_RE = re.compile(
     r'^version\s*=\s*["\']([^"\']+)["\']\s*$',
@@ -82,10 +84,63 @@ def plugin_json_paths() -> list[Path]:
     return paths
 
 
+def claude_plugin_json_paths() -> list[Path]:
+    """Return every Claude ``plugin.json`` listed in the root marketplace."""
+    if not CLAUDE_MARKETPLACE_JSON.is_file():
+        return []
+    marketplace = _load_json(CLAUDE_MARKETPLACE_JSON)
+    paths: list[Path] = []
+    plugins = marketplace.get("plugins")
+    if not isinstance(plugins, list):
+        return paths
+    for entry in plugins:
+        if not isinstance(entry, dict):
+            continue
+        source = str(entry.get("source") or "").strip()
+        if not source.startswith("./") or ".." in source:
+            continue
+        paths.append(REPO_ROOT / source[2:] / ".claude-plugin" / "plugin.json")
+    return paths
+
+
+def codex_plugin_json_paths() -> list[Path]:
+    """Return every portable root ``plugin.json`` listed in the marketplace."""
+    if not CODEX_MARKETPLACE_JSON.is_file():
+        return []
+    marketplace = _load_json(CODEX_MARKETPLACE_JSON)
+    paths: list[Path] = []
+    plugins = marketplace.get("plugins")
+    if not isinstance(plugins, list):
+        return paths
+    for entry in plugins:
+        if not isinstance(entry, dict):
+            continue
+        source = entry.get("source")
+        rel = source.get("path") if isinstance(source, dict) else source
+        if not isinstance(rel, str) or not rel.startswith("./") or ".." in rel:
+            continue
+        paths.append(REPO_ROOT / rel[2:] / "plugin.json")
+    return paths
+
+
+def opencode_package_json_paths() -> list[Path]:
+    """Return every generated OpenCode ``package.json`` under ``dist/opencode``."""
+    root = REPO_ROOT / "dist" / "opencode"
+    if not root.is_dir():
+        return []
+    return sorted(root.glob("*/package.json"))
+
+
 def sync_plugin_jsons(version: str, *, check_only: bool) -> list[Path]:
     """Update each plugin.json version. Return paths that needed a change."""
     dirty: list[Path] = []
-    for path in plugin_json_paths():
+    all_paths = [
+        *plugin_json_paths(),
+        *claude_plugin_json_paths(),
+        *codex_plugin_json_paths(),
+        *opencode_package_json_paths(),
+    ]
+    for path in all_paths:
         data = _load_json(path)
         current = str(data.get("version") or "")
         if current == version:

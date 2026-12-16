@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-unreal",
+  "version": "1.16.16",
+  "description": "Ankyr Unreal Engine 5 skill and glob rule. Install with the Ankyr core plugin; prefer ankyr-cpp when also writing portable C++.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "unreal",
+    "ue5",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Unreal",
+        "shortDescription": "Ankyr Unreal Engine 5 skill and glob rule.",
+        "longDescription": "Ankyr Unreal Engine 5 skill and glob rule. Install with the Ankyr core plugin; prefer ankyr-cpp when also writing portable C++.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

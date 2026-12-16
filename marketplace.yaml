@@ -1,0 +1,19 @@
+# Canonical marketplace metadata. Plugin entries derive from each
+# plugins/<name>/plugin.yaml `summary`.
+name: ankyr
+owner:
+  name: Guy Erreich
+description: Ankyr — portable agent skills, rules, subagents, and review-loop hooks for Cursor, Claude Code, Codex, and other harnesses. Project standards first; plugin defaults as fallback.
+pluginRoot: plugins
+pluginOrder:
+- ankyr
+- ankyr-review
+- ankyr-git
+- ankyr-authoring
+- ankyr-python
+- ankyr-node
+- ankyr-web
+- ankyr-designer
+- ankyr-writing
+- ankyr-cpp
+- ankyr-unreal

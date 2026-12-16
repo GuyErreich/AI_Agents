@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-writing",
+  "version": "1.16.16",
+  "description": "Ankyr writing — bottom-line-first EPIC structure, MECE thought trees, ASD-STE100 plain English, and medium-aware visuals for AI replies, Slack, commits, PRs, review comments, email, and docs. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "rules",
+    "writing",
+    "communication",
+    "documentation",
+    "ankyr"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Writing",
+        "shortDescription": "Ankyr writing: bottom-line-first EPIC, MECE, ASD-STE100 plain English, and medium-aware visuals for replies, messages, commits, PRs, and docs.",
+        "longDescription": "Ankyr writing — bottom-line-first EPIC structure, MECE thought trees, ASD-STE100 plain English, and medium-aware visuals for AI replies, Slack, commits, PRs, review comments, email, and docs. Install with the Ankyr core plugin.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 [project]
 name = "ai-agents"
-version = "1.15.0"
+version = "1.16.16"
 description = "Cursor plugin — portable agent skills, rules, and review-loop hooks."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,8 +12,9 @@ dev = [
     "pytest-cov>=5.0",
     "pytest-mock>=3.17.0",
     "pyfakefs>=6.3.2",
-    "ruff>=0.17.6",
-    "ty>=1.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.ruff]
@@ -33,8 +34,8 @@ preview = true
 quote-style = "double"
 
 [tool.ty.environment]
-root = ["plugins/ankyr-review/hooks", "scripts"]
-extra-paths = ["plugins/ankyr-review/hooks", "scripts"]
+root = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
+extra-paths = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
 
 [tool.ty.rules]
 dynamic-function-decorator-return = "error"
@@ -43,15 +44,15 @@ possibly-unresolved-reference = "warn"
 unsound-return = "error"
 
 [tool.ty.src]
-include = ["plugins/ankyr-review/hooks", "scripts"]
+include = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
 exclude = ["**/tests/**"]
 # Entrypoints keep PEP 723 for `uv run --script`; library modules (_types/_cost/_loop_state)
 # do not, so ty can resolve sibling imports via environment.root.
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["plugins/ankyr-review/hooks", "scripts"]
-addopts = "-q --cov=plugins/ankyr-review/hooks --cov=scripts --cov-report=term --cov-report=xml"
+pythonpath = ["plugins/ankyr-review/hooks", "scripts", ".github/actions/prepare-release"]
+addopts = "-q --cov=plugins/ankyr-review/hooks --cov=scripts --cov=.github/actions/prepare-release --cov-report=term --cov-report=xml"
 
 [tool.coverage.run]
 branch = false

@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
@@ -31,14 +31,34 @@ jobs:
       - name: Sync dev dependencies
         run: uv sync --group dev
 
+      - name: Require source-only dev checkouts
+        if: github.ref == 'refs/heads/dev' || github.base_ref == 'dev'
+        run: ./ankyr build --check-source
+
+      - name: Check committed provider files
+        if: >-
+          github.ref == 'refs/heads/staging' || github.base_ref == 'staging' ||
+          github.ref == 'refs/heads/main' || github.base_ref == 'main'
+        run: ./ankyr build --check
+
+      - name: Generate provider files and coverage
+        run: ./ankyr build --prune --report "$RUNNER_TEMP/ankyr-coverage.json"
+
+      - name: Upload provider coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ankyr-provider-coverage
+          path: ${{ runner.temp }}/ankyr-coverage.json
+
       - name: Dependency audit
         run: uv audit --frozen
 
       - name: Ruff lint
-        run: uv run ruff check plugins/ankyr-review/hooks scripts
+        run: uv run ruff check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Ruff format
-        run: uv run ruff format --check plugins/ankyr-review/hooks scripts
+        run: uv run ruff format --check plugins/ankyr-review/hooks scripts .github/actions/prepare-release
 
       - name: Type check (ty)
         run: >-

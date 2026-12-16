@@ -18,7 +18,9 @@ concurrency:
 jobs:
   bump-version:
     name: Bump or finalize
-    if: github.event.pull_request.merged == true
+    if: >-
+      github.event.pull_request.merged == true &&
+      contains(fromJSON('["dev", "staging", "main"]'), github.event.pull_request.base.ref)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
