@@ -109,6 +109,11 @@
   var panelKinds = document.getElementById("panel-kinds");
   var panelBody = document.getElementById("panel-body");
   var panelSource = document.getElementById("panel-source");
+  var panelInstall = document.getElementById("panel-install");
+  var pluginInstall = document.getElementById("plugin-install");
+  var pluginInstallTitle = document.getElementById("plugin-install-title");
+  var pluginInstallClose = document.getElementById("plugin-install-close");
+  var pluginInstallBody = document.getElementById("plugin-install-body");
   var closeButton = document.getElementById("panel-close");
   if (!cards.length || !details.length || !dialog) {
     return;
@@ -321,11 +326,15 @@
     if (requires) {
       panelBody.appendChild(requires.cloneNode(true));
     }
-    var setup = detail.querySelector(".plugin-setup");
-    if (setup) {
-      var setupClone = setup.cloneNode(true);
-      setupClone.open = false;
-      panelBody.appendChild(setupClone);
+    if (pluginInstall.open) {
+      pluginInstall.close();
+    }
+    var methods = detail.querySelector(".setup-methods");
+    panelInstall.hidden = !methods;
+    pluginInstallTitle.textContent = "Install " + panelTitle.textContent;
+    pluginInstallBody.textContent = "";
+    if (methods) {
+      pluginInstallBody.appendChild(methods.cloneNode(true));
     }
     Array.prototype.forEach.call(
       detail.querySelectorAll(".kind-group"),
@@ -367,6 +376,9 @@
       return;
     }
     closing = true;
+    if (pluginInstall.open) {
+      pluginInstall.close();
+    }
     dialog.classList.add("closing");
     var delay = reduced ? 0 : 180;
     window.setTimeout(function () {
@@ -375,6 +387,21 @@
       closing = false;
     }, delay);
   }
+
+  panelInstall.addEventListener("click", function () {
+    panelInstall.focus();
+    pluginInstall.showModal();
+    pluginInstallBody.scrollTop = 0;
+    pluginInstallClose.focus();
+  });
+  pluginInstallClose.addEventListener("click", function () {
+    pluginInstall.close();
+  });
+  pluginInstall.addEventListener("click", function (event) {
+    if (event.target === pluginInstall) {
+      pluginInstall.close();
+    }
+  });
 
   closeButton.addEventListener("click", requestClose);
   dialog.addEventListener("click", function (event) {
