@@ -1,6 +1,7 @@
-version: 1.16.16-dev
+version: 1.16.19-dev
 source_branch: dev
 target_branch: dev
-target_base_sha: b83784b4059121685df77a8d6e7337df25f36dac
-finalized: true
+target_base_sha: a135827dce17e5f35af930a7a64093290946d8b3
+finalized: false
 managed_by: auto-semver
+branch_role: release
