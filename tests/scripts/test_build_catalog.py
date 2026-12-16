@@ -577,3 +577,35 @@ def test_skill_install_offers_channel_specific_instructions_and_prompt() -> None
             'data-skill-argument="ankyr-ci-pr-review-loop" data-opencode-unavailable="true"'
             in fragments["plugins"]
         )
+
+
+def test_plugin_install_uses_native_setup_for_selected_plugin_and_dependencies() -> (
+    None
+):
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    plugin = next(
+        plugin for plugin in catalog.plugins if plugin.slug == "ankyr-designer"
+    )
+    plugin = bc.replace(
+        plugin,
+        setup=tuple(
+            (name, f"https://example.invalid/{name}", "Setup")
+            for name in ("Cursor", "Claude Code", "Codex", "OpenCode")
+        ),
+    )
+
+    dev = bc._render_plugin_install(plugin, "dev")
+    assert dev.count('name="plugin-install-provider"') == 4
+    assert 'data-copy="install-plugin-ankyr-designer-codex-instructions"' in dev
+    assert 'data-copy="install-plugin-ankyr-designer-opencode-prompt"' in dev
+    assert "codex plugin add ankyr@ankyr\ncodex plugin add ankyr-web@ankyr\n" in dev
+    assert "codex plugin add ankyr-designer@ankyr" in dev
+    assert "Install the full ankyr-designer plugin for OpenCode" in dev
+    assert "Install these required plugins first: ankyr, ankyr-web." in dev
+    assert "Run ./ankyr build --prune" in dev
+
+    production = bc._render_plugin_install(plugin, "production")
+    assert "codex plugin marketplace add GuyErreich/AI_Agents --ref main" in production
+    assert "/plugin marketplace add GuyErreich/AI_Agents#main" in production
+    assert "Run ./ankyr build --prune" not in production
+    assert bc._render_plugin_install(bc.replace(plugin, setup=()), "dev") == ""

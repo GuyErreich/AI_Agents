@@ -386,6 +386,22 @@ reviewMethods.appendChild(el("a", {
 }));
 reviewSetup.appendChild(reviewMethods);
 reviewDetail.appendChild(reviewSetup);
+const reviewInstallOptions = el("template", { className: "plugin-install-options" });
+reviewInstallOptions.content = el("div");
+for (const [index, provider] of ["claude", "codex"].entries()) {
+  const methodsId = `test-plugin-${provider}-methods`;
+  reviewInstallOptions.content.appendChild(el("input", {
+    attrs: { name: "plugin-install-provider", "aria-controls": methodsId },
+    value: provider,
+    checked: index === 0,
+  }));
+  const methods = el("div", { id: methodsId, hidden: index !== 0 });
+  const method = el("details", { className: "install-method" });
+  method.appendChild(el("code", { text: `Install ankyr-review for ${provider}` }));
+  methods.appendChild(method);
+  reviewInstallOptions.content.appendChild(methods);
+}
+reviewDetail.appendChild(reviewInstallOptions);
 
 const dialog = el("dialog", { id: "panel" });
 const closeButton = el("button", { id: "panel-close" });
@@ -464,7 +480,8 @@ const pluginInstall = el("dialog", { id: "plugin-install" });
 const pluginInstallTitle = el("h2", { id: "plugin-install-title" });
 const pluginInstallClose = el("button", { id: "plugin-install-close" });
 const pluginInstallBody = el("div", { id: "plugin-install-body" });
-for (const node of [pluginInstallTitle, pluginInstallClose, pluginInstallBody]) {
+const pluginInstallStatus = el("p", { id: "plugin-install-status" });
+for (const node of [pluginInstallTitle, pluginInstallClose, pluginInstallBody, pluginInstallStatus]) {
   pluginInstall.appendChild(node);
 }
 body.appendChild(pluginInstall);
@@ -660,13 +677,20 @@ assert(!pluginInstall.open && !panelInstall.hidden, "install options start close
 panelInstall.dispatch("click");
 assert(dialog.open && pluginInstall.open, "install opens a separate popup");
 assert(pluginInstallTitle.textContent === "Install Ankyr Review", "popup names the plugin");
-assert(
-  pluginInstallBody.querySelector(".setup-method").getAttribute("href") ===
-    "https://example.invalid/setup#claude",
-  "popup should preserve the plugin setup link",
-);
+const pluginProviders = pluginInstallBody.querySelectorAll('input[name="plugin-install-provider"]');
+const claudePluginMethods = pluginInstallBody.querySelector("#test-plugin-claude-methods");
+const codexPluginMethods = pluginInstallBody.querySelector("#test-plugin-codex-methods");
+assert(!claudePluginMethods.hidden && codexPluginMethods.hidden, "first plugin agent is visible");
+select(pluginProviders, "codex");
+assert(claudePluginMethods.hidden && !codexPluginMethods.hidden, "switching agents changes instructions");
+const codexPluginMethod = codexPluginMethods.querySelector(".install-method");
+assert(codexPluginMethod.textContent === "Install ankyr-review for codex", "instructions follow the plugin");
+codexPluginMethod.open = true;
 pluginInstallClose.dispatch("click");
 assert(dialog.open && !pluginInstall.open, "closing the popup keeps the plugin panel open");
+panelInstall.dispatch("click");
+assert(!codexPluginMethod.open, "reopening the installer collapses the options");
+pluginInstallClose.dispatch("click");
 const panelRequires = panelBody.querySelector(".setup-requires");
 assert(panelRequires, "panel should keep the dependency callout visible");
 assert(!panelKinds.hidden, "several kinds should show the tabs");

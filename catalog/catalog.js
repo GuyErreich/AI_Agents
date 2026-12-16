@@ -49,30 +49,34 @@
     }, showCopyFallback);
   }
 
-  if (addMarketplace && installDialog) {
-    addMarketplace.addEventListener("click", openInstall);
-    var providerChoices = installDialog.querySelectorAll('input[name="install-provider"]');
+  function bindProviderOptions(container, radioName, status) {
+    var providerChoices = container.querySelectorAll('input[name="' + radioName + '"]');
     providerChoices.forEach(function (choice) {
       choice.addEventListener("change", function () {
         providerChoices.forEach(function (provider) {
           var methods = document.getElementById(provider.getAttribute("aria-controls"));
           methods.hidden = !provider.checked;
         });
-        installStatus.textContent = "";
+        status.textContent = "";
       });
     });
-    installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
+    container.querySelectorAll("[data-copy]").forEach(function (button) {
       button.addEventListener("click", function () {
-        copyInstallText(button, installStatus);
+        copyInstallText(button, status);
       });
     });
-    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+    container.querySelectorAll(".install-method").forEach(function (method) {
       method.addEventListener("toggle", function () {
         if (method.open) {
-          installStatus.textContent = "";
+          status.textContent = "";
         }
       });
     });
+  }
+
+  if (addMarketplace && installDialog) {
+    addMarketplace.addEventListener("click", openInstall);
+    bindProviderOptions(installDialog, "install-provider", installStatus);
     if (installClose) {
       installClose.addEventListener("click", requestInstallClose);
     }
@@ -115,6 +119,7 @@
   var pluginInstall = document.getElementById("plugin-install");
   var pluginInstallTitle = document.getElementById("plugin-install-title");
   var pluginInstallClose = document.getElementById("plugin-install-close");
+  var pluginInstallStatus = document.getElementById("plugin-install-status");
   var pluginInstallBody = document.getElementById("plugin-install-body");
   var skillInstall = document.getElementById("skill-install");
   var closeButton = document.getElementById("panel-close");
@@ -410,11 +415,15 @@
     if (pluginInstall.open) {
       pluginInstall.close();
     }
+    var options = detail.querySelector(".plugin-install-options");
     var methods = detail.querySelector(".setup-methods");
-    panelInstall.hidden = !methods;
+    panelInstall.hidden = !options && !methods;
     pluginInstallTitle.textContent = "Install " + panelTitle.textContent;
     pluginInstallBody.textContent = "";
-    if (methods) {
+    if (options) {
+      pluginInstallBody.appendChild(options.content.cloneNode(true));
+      bindProviderOptions(pluginInstallBody, "plugin-install-provider", pluginInstallStatus);
+    } else if (methods) {
       pluginInstallBody.appendChild(methods.cloneNode(true));
     }
     Array.prototype.forEach.call(
@@ -480,6 +489,10 @@
   }
 
   panelInstall.addEventListener("click", function () {
+    pluginInstallStatus.textContent = "";
+    pluginInstallBody.querySelectorAll(".install-method").forEach(function (method) {
+      method.open = false;
+    });
     panelInstall.focus();
     pluginInstall.showModal();
     pluginInstallBody.scrollTop = 0;
