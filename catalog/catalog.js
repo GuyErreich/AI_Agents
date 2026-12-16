@@ -317,9 +317,15 @@
       }
     }
     panelBody.textContent = "";
+    var requires = detail.querySelector(".setup-requires");
+    if (requires) {
+      panelBody.appendChild(requires.cloneNode(true));
+    }
     var setup = detail.querySelector(".plugin-setup");
     if (setup) {
-      panelBody.appendChild(setup.cloneNode(true));
+      var setupClone = setup.cloneNode(true);
+      setupClone.open = false;
+      panelBody.appendChild(setupClone);
     }
     Array.prototype.forEach.call(
       detail.querySelectorAll(".kind-group"),

@@ -27,6 +27,7 @@ def _tree(
     plugin: str = "ankyr",
     skill_description: str | None = "Does a thing. Use it often.",
     hooks: bool = False,
+    requires: tuple[str, ...] = (),
 ) -> Path:
     """Write a one-plugin neutral marketplace tree under ``root``."""
     _write(
@@ -44,6 +45,8 @@ def _tree(
         "description: Demo plugin description.\n"
         "repository: https://github.com/example/repo/\n"
     )
+    if requires:
+        meta += "requires:\n" + "".join(f"- {name}\n" for name in requires)
     if hooks:
         _write(
             plugin_dir / "hooks" / "hooks.yaml",
@@ -500,7 +503,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     catalog = bc.load_catalog(root, "staging")
     details = bc.render_fragments(catalog)["plugins"]
-    assert 'class="plugin-setup"' in details
+    assert '<details class="plugin-setup">' in details
+    assert '<details class="plugin-setup" open>' not in details
+    assert '<summary class="setup-toggle"><span>Install this plugin</span>' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
     assert 'class="setup-method" href="' in details
     assert '<span class="setup-method-name">Cursor</span>' in details
@@ -516,3 +521,27 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
     assert "/blob/staging/README.md#install-in-opencode" in details
     assert '<span class="setup-method-name">OpenCode</span>' in details
     assert "dist/opencode/ankyr" in details
+
+
+def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> None:
+    def details_for(root: Path, requires: tuple[str, ...]) -> str:
+        _tree(root, plugin="ankyr-review", requires=requires)
+        manifest = root / "plugins/ankyr-review/.cursor-plugin/plugin.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text("{}", encoding="utf-8")
+        return bc.render_fragments(bc.load_catalog(root))["plugins"]
+
+    single = details_for(tmp_path / "single", ("ankyr",))
+    assert (
+        '<p class="setup-requires"><strong>Depends on ankyr.</strong> '
+        "Install it first.</p>" in single
+    )
+    assert single.index("setup-requires") < single.index(
+        '<details class="plugin-setup">'
+    )
+
+    multiple = details_for(tmp_path / "multiple", ("ankyr", "ankyr-web"))
+    assert "Depends on ankyr, ankyr-web.</strong> Install them first." in multiple
+
+    none = details_for(tmp_path / "none", ())
+    assert "setup-requires" not in none
