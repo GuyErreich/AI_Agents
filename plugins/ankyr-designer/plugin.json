@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ankyr-designer",
-  "version": "1.16.16-rc",
+  "version": "1.18.0-rc",
   "description": "Ankyr designer — UI/UX planning with user approach, reasoned hierarchy, and literal screen pictures. Install with the Ankyr core and web plugins.",
   "author": {
     "name": "Guy Erreich"

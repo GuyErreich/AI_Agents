@@ -27,6 +27,7 @@ def _tree(
     plugin: str = "ankyr",
     skill_description: str | None = "Does a thing. Use it often.",
     hooks: bool = False,
+    requires: tuple[str, ...] = (),
 ) -> Path:
     """Write a one-plugin neutral marketplace tree under ``root``."""
     _write(
@@ -44,6 +45,8 @@ def _tree(
         "description: Demo plugin description.\n"
         "repository: https://github.com/example/repo/\n"
     )
+    if requires:
+        meta += "requires:\n" + "".join(f"- {name}\n" for name in requires)
     if hooks:
         _write(
             plugin_dir / "hooks" / "hooks.yaml",
@@ -215,6 +218,7 @@ def test_load_catalog_reads_fixture_tree(tmp_path: Path) -> None:
             "demo-skill",
             "Does a thing.",
             "https://github.com/example/repo/blob/dev/plugins/ankyr/skills/demo-skill/SKILL.md",
+            skill_id="demo-skill",
         ),
     )
     assert plugin.rules == (bc.Supply("demo-rule", "Demo rule text"),)
@@ -323,7 +327,8 @@ def test_fill_template_fails_on_missing_or_duplicate_placeholder() -> None:
     with pytest.raises(bc.CatalogError, match="no placeholder for fragment"):
         bc.fill_template(
             "<!-- catalog:version -->\n<!-- catalog:channels -->\n"
-            "<!-- catalog:grid -->\n<!-- catalog:plugins -->\n<!-- catalog:marketplaces -->",
+            "<!-- catalog:grid -->\n<!-- catalog:plugins -->\n"
+            "<!-- catalog:marketplaces -->\n<!-- catalog:skillinstall -->",
             {**fragments, "bogus": "x"},
         )
 
@@ -500,7 +505,9 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
 
     catalog = bc.load_catalog(root, "staging")
     details = bc.render_fragments(catalog)["plugins"]
-    assert 'class="plugin-setup"' in details
+    assert '<details class="plugin-setup">' in details
+    assert '<details class="plugin-setup" open>' not in details
+    assert '<summary class="setup-toggle"><span>Install this plugin</span>' in details
     assert "/blob/staging/README.md#install-in-cursor" in details
     assert 'class="setup-method" href="' in details
     assert '<span class="setup-method-name">Cursor</span>' in details
@@ -516,3 +523,89 @@ def test_setup_reflects_artifacts_in_the_selected_channel(tmp_path: Path) -> Non
     assert "/blob/staging/README.md#install-in-opencode" in details
     assert '<span class="setup-method-name">OpenCode</span>' in details
     assert "dist/opencode/ankyr" in details
+
+
+def test_setup_shows_required_plugins_before_the_disclosure(tmp_path: Path) -> None:
+    def details_for(root: Path, requires: tuple[str, ...]) -> str:
+        _tree(root)
+        _tree(root, plugin="ankyr-review", requires=requires)
+        _write(
+            root / "marketplace.yaml",
+            "name: ankyr\npluginRoot: plugins\npluginOrder:\n- ankyr\n- ankyr-review\n",
+        )
+        manifest = root / "plugins/ankyr-review/.cursor-plugin/plugin.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text("{}", encoding="utf-8")
+        return bc.render_fragments(bc.load_catalog(root))["plugins"]
+
+    single = details_for(tmp_path / "single", ("ankyr",))
+    assert (
+        '<p class="setup-requires"><strong>Depends on <a href="#ankyr">ankyr</a>.</strong> '
+        "Install it first.</p>" in single
+    )
+    assert single.index("setup-requires") < single.index(
+        '<details class="plugin-setup">'
+    )
+
+    multiple = details_for(tmp_path / "multiple", ("ankyr", "ankyr-web"))
+    assert (
+        'Depends on <a href="#ankyr">ankyr</a>, ankyr-web.</strong> Install them first.'
+        in multiple
+    )
+
+    none = details_for(tmp_path / "none", ())
+    assert "setup-requires" not in none
+
+
+def test_skill_install_offers_channel_specific_instructions_and_prompt() -> None:
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    for channel, ref in (
+        ("production", "main"),
+        ("staging", "staging"),
+        ("dev", "dev"),
+    ):
+        fragments = bc.render_fragments(catalog, channel)
+        options = fragments["skillinstall"]
+        assert f"git clone --depth 1 --branch {ref}" in options
+        assert "install skill {argument} --target {target} --scope project" in options
+        assert f"/tree/{ref}." in options
+        assert "Install only the {skill} skill for {agent}" in options
+        assert 'data-copy="install-skill-command"' in options
+        assert 'data-copy="install-skill-prompt"' in options
+        assert (
+            'data-install-skill="ankyr-ci-pr-review-loop" '
+            'data-skill-argument="ankyr-ci-pr-review-loop" data-opencode-unavailable="true"'
+            in fragments["plugins"]
+        )
+
+
+def test_plugin_install_uses_native_setup_for_selected_plugin_and_dependencies() -> (
+    None
+):
+    catalog = bc.load_catalog(bc.REPO_ROOT)
+    plugin = next(
+        plugin for plugin in catalog.plugins if plugin.slug == "ankyr-designer"
+    )
+    plugin = bc.replace(
+        plugin,
+        setup=tuple(
+            (name, f"https://example.invalid/{name}", "Setup")
+            for name in ("Cursor", "Claude Code", "Codex", "OpenCode")
+        ),
+    )
+
+    dev = bc._render_plugin_install(plugin, "dev")
+    assert dev.count('name="plugin-install-provider"') == 4
+    assert 'data-copy="install-plugin-ankyr-designer-codex-instructions"' in dev
+    assert 'data-copy="install-plugin-ankyr-designer-opencode-prompt"' in dev
+    assert "codex plugin add ankyr@ankyr\ncodex plugin add ankyr-web@ankyr\n" in dev
+    assert "codex plugin add ankyr-designer@ankyr" in dev
+    assert "Install the full ankyr-designer plugin for OpenCode" in dev
+    assert "Install these required plugins first: ankyr, ankyr-web." in dev
+    assert "Run ./ankyr build --prune" in dev
+
+    production = bc._render_plugin_install(plugin, "production")
+    assert "codex plugin marketplace add GuyErreich/AI_Agents --ref main" in production
+    assert "/plugin marketplace add GuyErreich/AI_Agents#main" in production
+    assert "Run ./ankyr build --prune" not in production
+    assert bc._render_plugin_install(bc.replace(plugin, setup=()), "dev") == ""

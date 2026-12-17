@@ -1,6 +1,6 @@
 {
   "name": "opencode-ankyr",
-  "version": "1.16.16-rc",
+  "version": "1.18.0-rc",
   "type": "module",
   "exports": {
     ".": "./index.ts"

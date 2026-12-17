@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ankyr-git",
-  "version": "1.16.16-rc",
+  "version": "1.18.0-rc",
   "description": "Ankyr git milestones — worktree, commit, issue, PR, PR clearance, push, release workflows, and pr-splitter subagent. Install with the Ankyr core plugin.",
   "author": {
     "name": "Guy Erreich"

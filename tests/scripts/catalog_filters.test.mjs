@@ -188,8 +188,9 @@ function matchesCompound(el, compound) {
     index += 1 + id.length;
   }
   while (compound[index] === "[") {
-    const attr = compound.slice(index).match(/^\[name="([^"]+)"\]/);
-    if (!attr || el.getAttribute("name") !== attr[1]) {
+    const attr = compound.slice(index).match(/^\[([\w-]+)(?:="([^"]+)")?\]/);
+    if (!attr || el.getAttribute(attr[1]) === null ||
+        (attr[2] !== undefined && el.getAttribute(attr[1]) !== attr[2])) {
       return false;
     }
     index += attr[0].length;
@@ -266,7 +267,7 @@ function card(slug, shelf, label) {
   return item;
 }
 
-function group(kind, name, description) {
+function group(kind, name, description, opencodeUnavailable = false) {
   const block = el("div", { className: "kind-group", attrs: { "data-kind": kind } });
   block.appendChild(el("h3", { text: kind }));
   const list = el("div", { className: "supplies" });
@@ -275,6 +276,13 @@ function group(kind, name, description) {
   term.appendChild(el("code", { text: name }));
   row.appendChild(term);
   row.appendChild(el("p", { className: "supply-desc", text: description }));
+  if (kind === "skills") {
+    const attrs = { "data-install-skill": name, "data-skill-argument": name };
+    if (opencodeUnavailable) {
+      attrs["data-opencode-unavailable"] = "true";
+    }
+    row.appendChild(el("button", { attrs, text: "Install skill" }));
+  }
   list.appendChild(row);
   block.appendChild(list);
   return block;
@@ -354,18 +362,46 @@ const reviewDetail = detail(
   "Review description.",
   "https://example.invalid/ankyr-review",
   [
-    group("skills", "ankyr-reviewer", "Review a change."),
+    group("skills", "ankyr-reviewer", "Review a change.", true),
     group("hooks", "subagentStart", "review_loop_budget"),
     group("scripts", "review_loop_budget", "script-only-phrase"),
   ],
 );
 
-const reviewSetup = el("section", { className: "plugin-setup" });
-reviewSetup.appendChild(el("a", {
+const reviewRequires = el("p", {
+  className: "setup-requires",
+});
+reviewRequires.appendChild(el("a", { attrs: { href: "#ankyr" }, text: "ankyr" }));
+reviewDetail.appendChild(reviewRequires);
+const reviewSetup = el("details", { className: "plugin-setup" });
+reviewSetup.appendChild(el("summary", {
+  className: "setup-toggle",
+  text: "Install this plugin",
+}));
+const reviewMethods = el("div", { className: "setup-methods" });
+reviewMethods.appendChild(el("a", {
+  className: "setup-method",
   attrs: { href: "https://example.invalid/setup#claude" },
   text: "Claude Code",
 }));
+reviewSetup.appendChild(reviewMethods);
 reviewDetail.appendChild(reviewSetup);
+const reviewInstallOptions = el("template", { className: "plugin-install-options" });
+reviewInstallOptions.content = el("div");
+for (const [index, provider] of ["claude", "codex"].entries()) {
+  const methodsId = `test-plugin-${provider}-methods`;
+  reviewInstallOptions.content.appendChild(el("input", {
+    attrs: { name: "plugin-install-provider", "aria-controls": methodsId },
+    value: provider,
+    checked: index === 0,
+  }));
+  const methods = el("div", { id: methodsId, hidden: index !== 0 });
+  const method = el("details", { className: "install-method" });
+  method.appendChild(el("code", { text: `Install ankyr-review for ${provider}` }));
+  methods.appendChild(method);
+  reviewInstallOptions.content.appendChild(methods);
+}
+reviewDetail.appendChild(reviewInstallOptions);
 
 const dialog = el("dialog", { id: "panel" });
 const closeButton = el("button", { id: "panel-close" });
@@ -385,6 +421,7 @@ for (const item of kindOptions) {
 }
 const panelBody = el("div", { id: "panel-body" });
 const panelSource = el("a", { id: "panel-source", attrs: { href: "#" } });
+const panelInstall = el("button", { id: "panel-install", hidden: true });
 for (const node of [
   panelTitle,
   closeButton,
@@ -393,6 +430,7 @@ for (const node of [
   panelKinds,
   panelBody,
   panelSource,
+  panelInstall,
 ]) {
   dialog.appendChild(node);
 }
@@ -438,7 +476,42 @@ const installProviders = ["cursor", "claude", "codex"].map((provider, index) => 
 body.appendChild(addMarketplace);
 body.appendChild(install);
 
+const pluginInstall = el("dialog", { id: "plugin-install" });
+const pluginInstallTitle = el("h2", { id: "plugin-install-title" });
+const pluginInstallClose = el("button", { id: "plugin-install-close" });
+const pluginInstallBody = el("div", { id: "plugin-install-body" });
+const pluginInstallStatus = el("p", { id: "plugin-install-status" });
+for (const node of [pluginInstallTitle, pluginInstallClose, pluginInstallBody, pluginInstallStatus]) {
+  pluginInstall.appendChild(node);
+}
+body.appendChild(pluginInstall);
+
+const skillInstall = el("dialog", { id: "skill-install" });
+const skillTitle = el("h2", { id: "skill-install-title" });
+const skillClose = el("button", { id: "skill-install-close" });
+const skillCommand = el("code", {
+  id: "install-skill-command",
+  text: "ankyr install skill {argument} --target {target} --scope project",
+});
+const skillPrompt = el("code", {
+  id: "install-skill-prompt", text: "Install only {skill} for {agent} with --target {target}",
+});
+const skillUnavailable = el("p", { id: "skill-install-unavailable", hidden: true });
+const skillProviders = ["cursor", "opencode"].map((target) => el("input", {
+  attrs: { name: "skill-install-provider", "data-agent": target },
+  value: target,
+  checked: target === "cursor",
+}));
+for (const node of [
+  skillTitle, skillClose, skillCommand, skillPrompt, skillUnavailable,
+  el("p", { id: "skill-install-status" }), ...skillProviders,
+]) {
+  skillInstall.appendChild(node);
+}
+body.appendChild(skillInstall);
+
 const location = { pathname: "/", search: "", hash: "" };
+const windowListeners = {};
 const history = {
   pushState(_state, _title, url) {
     location.hash = String(url).includes("#")
@@ -461,7 +534,9 @@ const window = {
   matchMedia() {
     return { matches: true };
   },
-  addEventListener() {},
+  addEventListener(type, listener) {
+    windowListeners[type] = listener;
+  },
   setTimeout,
   location,
   history,
@@ -540,6 +615,10 @@ assert(
 const note = reviewCard.querySelector(".card-match");
 assert(!note.hidden && note.textContent === "1 match", `match note was ${note.textContent}`);
 
+input.value = "install skill";
+input.dispatch("input");
+assert(visibleCards().length === 0, "install button labels should not affect search");
+input.value = "script-only-phrase";
 select(useRadios, "core");
 assert(
   emptyMessage.textContent === 'No plugin matches "script-only-phrase" in Core.',
@@ -554,6 +633,20 @@ assert(
 coreCard.querySelector(".card").dispatch("click");
 assert(dialog.open, "clicking a card should open the window");
 assert(panelTitle.textContent === "Ankyr", `title was ${panelTitle.textContent}`);
+panelBody.querySelector("[data-install-skill]").dispatch("click");
+assert(skillInstall.open, "skill install should open its own dialog");
+assert(skillTitle.textContent === "Install ankyr-hierarchy", "skill title should match");
+select(skillProviders, "opencode");
+assert(
+  skillCommand.textContent.includes("ankyr-hierarchy --target opencode"),
+  "skill command should use the selected target and skill",
+);
+assert(
+  skillPrompt.textContent.includes("ankyr-hierarchy for opencode"),
+  "agent prompt should use the selected target and skill",
+);
+skillClose.dispatch("click");
+assert(dialog.open && !skillInstall.open, "closing skill options keeps plugin details open");
 assert(panelSource.getAttribute("href") === "https://example.invalid/ankyr", "source link");
 assert(panelKinds.hidden, "a plugin with one kind should hide the kind tabs");
 assert(
@@ -563,6 +656,13 @@ assert(
 
 reviewCard.querySelector(".card").dispatch("click");
 assert(panelTitle.textContent === "Ankyr Review", `title was ${panelTitle.textContent}`);
+panelBody.querySelector("[data-install-skill]").dispatch("click");
+assert(skillProviders[1].disabled && !skillUnavailable.hidden, "show unsupported OpenCode");
+assert(
+  skillCommand.textContent.includes("ankyr-reviewer --target cursor"),
+  "an unavailable target falls back to Cursor and picks up the new skill",
+);
+skillClose.dispatch("click");
 assert(panelDesc.textContent === "Review description.", "description should fill");
 assert(
   panelMeta.textContent === "Workflowcounts",
@@ -572,11 +672,27 @@ assert(
   panelSource.getAttribute("href") === "https://example.invalid/ankyr-review",
   "source link should follow the plugin",
 );
-assert(
-  panelBody.querySelector(".plugin-setup a").getAttribute("href") ===
-    "https://example.invalid/setup#claude",
-  "opening a plugin panel should preserve its setup link",
-);
+assert(!panelBody.querySelector(".setup-methods"), "setup links belong in the popup");
+assert(!pluginInstall.open && !panelInstall.hidden, "install options start closed");
+panelInstall.dispatch("click");
+assert(dialog.open && pluginInstall.open, "install opens a separate popup");
+assert(pluginInstallTitle.textContent === "Install Ankyr Review", "popup names the plugin");
+const pluginProviders = pluginInstallBody.querySelectorAll('input[name="plugin-install-provider"]');
+const claudePluginMethods = pluginInstallBody.querySelector("#test-plugin-claude-methods");
+const codexPluginMethods = pluginInstallBody.querySelector("#test-plugin-codex-methods");
+assert(!claudePluginMethods.hidden && codexPluginMethods.hidden, "first plugin agent is visible");
+select(pluginProviders, "codex");
+assert(claudePluginMethods.hidden && !codexPluginMethods.hidden, "switching agents changes instructions");
+const codexPluginMethod = codexPluginMethods.querySelector(".install-method");
+assert(codexPluginMethod.textContent === "Install ankyr-review for codex", "instructions follow the plugin");
+codexPluginMethod.open = true;
+pluginInstallClose.dispatch("click");
+assert(dialog.open && !pluginInstall.open, "closing the popup keeps the plugin panel open");
+panelInstall.dispatch("click");
+assert(!codexPluginMethod.open, "reopening the installer collapses the options");
+pluginInstallClose.dispatch("click");
+const panelRequires = panelBody.querySelector(".setup-requires");
+assert(panelRequires, "panel should keep the dependency callout visible");
 assert(!panelKinds.hidden, "several kinds should show the tabs");
 assert(
   visibleTabs().join(",") === "all:3,skills:1,hooks:1,scripts:1",
@@ -599,9 +715,21 @@ assert(
   shownGroups().join(",") === "skills,hooks,scripts",
   `reopening the window kept the scripts filter, saw ${shownGroups().join(",")}`,
 );
+assert(!pluginInstall.open, "reopening the panel keeps the popup closed");
 
-coreCard.querySelector(".card").dispatch("click");
-assert(!panelBody.querySelector(".plugin-setup"), "setup must follow the active plugin");
+// Simulate the browser following the dependency anchor inside the dialog.
+location.hash = panelBody.querySelector(".setup-requires a").getAttribute("href");
+assert(location.hash === "#ankyr", "dependency should link to the core plugin");
+windowListeners.hashchange();
+assert(dialog.open && panelTitle.textContent === "Ankyr", "dependency opens the core panel");
+assert(
+  panelInstall.hidden && !pluginInstallBody.querySelector(".setup-method"),
+  "plugins without setup methods should have no install button or stale options",
+);
+assert(
+  !panelBody.querySelector(".setup-requires"),
+  "plugins without requirements should show no callout",
+);
 
 addMarketplace.dispatch("click");
 assert(install.open, "marketplace button should open the picker");

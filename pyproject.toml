@@ -1,6 +1,6 @@
 [project]
 name = "ai-agents"
-version = "1.16.16-rc"
+version = "1.18.0-rc"
 description = "Cursor plugin — portable agent skills, rules, and review-loop hooks."
 readme = "README.md"
 requires-python = ">=3.12"
