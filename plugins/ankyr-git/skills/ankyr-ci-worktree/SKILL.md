@@ -26,7 +26,7 @@ Waivers require explicit user text: **work in place**, **skip worktree**, or **s
 
 ## Plan mode
 
-Planning stays write-free. A plan for branch-worthy work **must** open with a Setup step that names:
+Planning writes no application code. When the host has no Plan mode, follow the core `ankyr` plugin's `plan-first` rule for the `plan.md` artifact and its approval gate. A plan for branch-worthy work **must** open with a Setup step that names:
 
 1. The branch (`<prefix>/<slug>` — see `references/branch-naming.md`).
 2. The base branch from the repository-root `AGENT.md` Validate block.

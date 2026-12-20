@@ -35,42 +35,48 @@
     installClose.focus();
   }
 
-  function copyInstallText(event) {
-    var code = document.getElementById(event.currentTarget.getAttribute("data-copy"));
+  function copyInstallText(button, status) {
+    var code = document.getElementById(button.getAttribute("data-copy"));
     function showCopyFallback() {
-      installStatus.textContent = "Select the text and copy it manually.";
+      status.textContent = "Select the text and copy it manually.";
     }
     if (!navigator.clipboard || !navigator.clipboard.writeText) {
       showCopyFallback();
       return;
     }
     navigator.clipboard.writeText(code.textContent).then(function () {
-      installStatus.textContent = "Copied to clipboard.";
+      status.textContent = "Copied to clipboard.";
     }, showCopyFallback);
   }
 
-  if (addMarketplace && installDialog) {
-    addMarketplace.addEventListener("click", openInstall);
-    var providerChoices = installDialog.querySelectorAll('input[name="install-provider"]');
+  function bindProviderOptions(container, radioName, status) {
+    var providerChoices = container.querySelectorAll('input[name="' + radioName + '"]');
     providerChoices.forEach(function (choice) {
       choice.addEventListener("change", function () {
         providerChoices.forEach(function (provider) {
           var methods = document.getElementById(provider.getAttribute("aria-controls"));
           methods.hidden = !provider.checked;
         });
-        installStatus.textContent = "";
+        status.textContent = "";
       });
     });
-    installDialog.querySelectorAll("[data-copy]").forEach(function (button) {
-      button.addEventListener("click", copyInstallText);
+    container.querySelectorAll("[data-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        copyInstallText(button, status);
+      });
     });
-    installDialog.querySelectorAll(".install-method").forEach(function (method) {
+    container.querySelectorAll(".install-method").forEach(function (method) {
       method.addEventListener("toggle", function () {
         if (method.open) {
-          installStatus.textContent = "";
+          status.textContent = "";
         }
       });
     });
+  }
+
+  if (addMarketplace && installDialog) {
+    addMarketplace.addEventListener("click", openInstall);
+    bindProviderOptions(installDialog, "install-provider", installStatus);
     if (installClose) {
       installClose.addEventListener("click", requestInstallClose);
     }
@@ -109,6 +115,13 @@
   var panelKinds = document.getElementById("panel-kinds");
   var panelBody = document.getElementById("panel-body");
   var panelSource = document.getElementById("panel-source");
+  var panelInstall = document.getElementById("panel-install");
+  var pluginInstall = document.getElementById("plugin-install");
+  var pluginInstallTitle = document.getElementById("plugin-install-title");
+  var pluginInstallClose = document.getElementById("plugin-install-close");
+  var pluginInstallStatus = document.getElementById("plugin-install-status");
+  var pluginInstallBody = document.getElementById("plugin-install-body");
+  var skillInstall = document.getElementById("skill-install");
   var closeButton = document.getElementById("panel-close");
   if (!cards.length || !details.length || !dialog) {
     return;
@@ -116,6 +129,79 @@
 
   var lastCard = null;
   var closing = false;
+
+  var openSkillInstall = skillInstall ? bindSkillInstaller() : null;
+
+  function bindSkillInstaller() {
+    var skillTitle = document.getElementById("skill-install-title");
+    var skillClose = document.getElementById("skill-install-close");
+    var skillStatus = document.getElementById("skill-install-status");
+    var skillCommand = document.getElementById("install-skill-command");
+    var skillPrompt = document.getElementById("install-skill-prompt");
+    var skillUnavailable = document.getElementById("skill-install-unavailable");
+    var skillProviders = Array.prototype.slice.call(
+      skillInstall.querySelectorAll('input[name="skill-install-provider"]')
+    );
+    var skillOpenCode = skillProviders.find(function (provider) {
+      return provider.value === "opencode";
+    });
+    var commandTemplate = skillCommand.textContent;
+    var promptTemplate = skillPrompt.textContent;
+    var skillTrigger;
+
+    skillProviders.forEach(function (provider) {
+      provider.addEventListener("change", fillSkillInstructions);
+    });
+    skillInstall.querySelectorAll("[data-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        copyInstallText(button, skillStatus);
+      });
+    });
+    skillClose.addEventListener("click", function () {
+      skillInstall.close();
+    });
+    skillInstall.addEventListener("click", function (event) {
+      if (event.target === skillInstall) {
+        skillInstall.close();
+      }
+    });
+
+    function fillSkillInstructions() {
+      var provider = skillProviders.find(function (choice) {
+        return choice.checked;
+      });
+      skillCommand.textContent = commandTemplate
+        .replace("{target}", provider.value)
+        .replace("{argument}", function () {
+          return skillTrigger.getAttribute("data-skill-argument");
+        });
+      skillPrompt.textContent = promptTemplate
+        .replace("{agent}", provider.getAttribute("data-agent"))
+        .replace("{target}", provider.value)
+        .replace("{skill}", function () {
+          return skillTrigger.getAttribute("data-install-skill");
+        });
+      skillStatus.textContent = "";
+    }
+
+    return function (button) {
+      skillTrigger = button;
+      skillTitle.textContent = "Install " + button.getAttribute("data-install-skill");
+      skillOpenCode.disabled = button.getAttribute("data-opencode-unavailable") === "true";
+      skillUnavailable.hidden = !skillOpenCode.disabled;
+      if (skillOpenCode.disabled && skillOpenCode.checked) {
+        skillOpenCode.checked = false;
+        skillProviders[0].checked = true;
+      }
+      skillInstall.querySelectorAll(".install-method").forEach(function (method) {
+        method.open = false;
+      });
+      fillSkillInstructions();
+      button.focus();
+      skillInstall.showModal();
+      skillClose.focus();
+    };
+  }
 
   function checkedValue(radios, fallback) {
     var checked = radios.filter(function (radio) {
@@ -155,7 +241,9 @@
     Array.prototype.slice
       .call(detail.querySelectorAll(".supply"))
       .forEach(function (row) {
-        if (row.textContent.toLowerCase().indexOf(query) !== -1) {
+        var name = row.querySelector(".supply-name").textContent;
+        var description = row.querySelector(".supply-desc").textContent;
+        if ((name + " " + description).toLowerCase().indexOf(query) !== -1) {
           count += 1;
         }
       });
@@ -293,6 +381,9 @@
   }
 
   function fillPanel(detail, card) {
+    if (skillInstall && skillInstall.open) {
+      skillInstall.close();
+    }
     var heading = detail.querySelector("h2");
     var desc = detail.querySelector(".detail-desc");
     var meta = detail.querySelector(".detail-meta");
@@ -317,9 +408,23 @@
       }
     }
     panelBody.textContent = "";
-    var setup = detail.querySelector(".plugin-setup");
-    if (setup) {
-      panelBody.appendChild(setup.cloneNode(true));
+    var requires = detail.querySelector(".setup-requires");
+    if (requires) {
+      panelBody.appendChild(requires.cloneNode(true));
+    }
+    if (pluginInstall.open) {
+      pluginInstall.close();
+    }
+    var options = detail.querySelector(".plugin-install-options");
+    var methods = detail.querySelector(".setup-methods");
+    panelInstall.hidden = !options && !methods;
+    pluginInstallTitle.textContent = "Install " + panelTitle.textContent;
+    pluginInstallBody.textContent = "";
+    if (options) {
+      pluginInstallBody.appendChild(options.content.cloneNode(true));
+      bindProviderOptions(pluginInstallBody, "plugin-install-provider", pluginInstallStatus);
+    } else if (methods) {
+      pluginInstallBody.appendChild(methods.cloneNode(true));
     }
     Array.prototype.forEach.call(
       detail.querySelectorAll(".kind-group"),
@@ -327,6 +432,13 @@
         panelBody.appendChild(group.cloneNode(true));
       }
     );
+    if (skillInstall) {
+      panelBody.querySelectorAll("[data-install-skill]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          openSkillInstall(button);
+        });
+      });
+    }
     if (source) {
       panelSource.setAttribute("href", source.getAttribute("href"));
     }
@@ -361,6 +473,12 @@
       return;
     }
     closing = true;
+    if (skillInstall && skillInstall.open) {
+      skillInstall.close();
+    }
+    if (pluginInstall.open) {
+      pluginInstall.close();
+    }
     dialog.classList.add("closing");
     var delay = reduced ? 0 : 180;
     window.setTimeout(function () {
@@ -369,6 +487,25 @@
       closing = false;
     }, delay);
   }
+
+  panelInstall.addEventListener("click", function () {
+    pluginInstallStatus.textContent = "";
+    pluginInstallBody.querySelectorAll(".install-method").forEach(function (method) {
+      method.open = false;
+    });
+    panelInstall.focus();
+    pluginInstall.showModal();
+    pluginInstallBody.scrollTop = 0;
+    pluginInstallClose.focus();
+  });
+  pluginInstallClose.addEventListener("click", function () {
+    pluginInstall.close();
+  });
+  pluginInstall.addEventListener("click", function (event) {
+    if (event.target === pluginInstall) {
+      pluginInstall.close();
+    }
+  });
 
   closeButton.addEventListener("click", requestClose);
   dialog.addEventListener("click", function (event) {

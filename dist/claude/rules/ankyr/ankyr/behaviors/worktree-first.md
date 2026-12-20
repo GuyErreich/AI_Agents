@@ -18,7 +18,7 @@ Plan approval alone is **not** a waiver.
 
 ## Plan mode
 
-Planning stays write-free. A plan for branch-worthy work **must** open with a Setup step that names the branch (`<prefix>/<slug>`), the base from `AGENT.md`, and the target worktree path. A plan without that step is incomplete — amend it before the first edit.
+Planning writes no application code. Where the host has no Plan mode, write the plan to `plan.md` per `plan-first.mdc`. A plan for branch-worthy work **must** open with a Setup step that names the branch (`<prefix>/<slug>`), the base from `AGENT.md`, and the target worktree path. A plan without that step is incomplete — amend it before the first edit.
 
 ## Allowed without a new worktree
 

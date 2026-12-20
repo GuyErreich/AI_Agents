@@ -90,6 +90,28 @@ After completing a task — especially when a reusable pattern, class-of-bug, or
 
 Portable lessons → Ankyr plugins (`skills/**`). Project contracts → consuming repo `.cursor/skills/project/**`.
 
+# Plan First
+
+When the host has **no Plan mode or plan approval gate** and the task is
+plan-worthy (branch-worthy work, a multi-file change, a new feature, or a UI
+change):
+
+1. Write `plan.md` at the workspace root before changing application code.
+2. Open with a **Setup** step naming the branch (`<prefix>/<slug>`), the base
+   branch from `AGENT.md`, and the target worktree path — see `worktree-first.mdc`.
+3. For UI/UX work, add the **Design** step from the designer skill right after
+   Setup.
+4. List ordered implementation steps and the validation commands from `AGENT.md`.
+5. Stop and ask the user to review `plan.md`. Do not edit application code until
+   they approve.
+
+`plan.md` is a planning artifact, not branch work: writing it is allowed in the
+current workspace, but never commit it unless the user asks. The worktree from
+Setup is created only after approval, before the first implementation edit.
+
+When the host provides Plan mode, follow the host's Plan mode instead; the
+Setup-step requirement still applies.
+
 # Worktree First
 
 Every new branch lives in its own worktree (prefer `wtp`). Never implement branch-worthy work in the **primary checkout** or **on the AGENT.md base branch** in place, unless the user **explicitly** waives.
@@ -106,7 +128,7 @@ Plan approval alone is **not** a waiver.
 
 ## Plan mode
 
-Planning stays write-free. A plan for branch-worthy work **must** open with a Setup step that names the branch (`<prefix>/<slug>`), the base from `AGENT.md`, and the target worktree path. A plan without that step is incomplete — amend it before the first edit.
+Planning writes no application code. Where the host has no Plan mode, write the plan to `plan.md` per `plan-first.mdc`. A plan for branch-worthy work **must** open with a Setup step that names the branch (`<prefix>/<slug>`), the base from `AGENT.md`, and the target worktree path. A plan without that step is incomplete — amend it before the first edit.
 
 ## Allowed without a new worktree
 
