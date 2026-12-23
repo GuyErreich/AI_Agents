@@ -14,7 +14,7 @@
     "eval": "npm run eval:with-skill; npm run eval:baseline; npm run compare"
   },
   "dependencies": {
-    "@grok/agent-sdk": "0.7.6",
+    "@grok/agent-sdk": "0.8.7",
     "zod": "^4.6.5"
   },
   "devDependencies": {
