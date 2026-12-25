@@ -74,6 +74,7 @@ SHELF_BY_PLUGIN: dict[str, str] = {
     "ankyr-git": "Workflow",
     "ankyr-authoring": "Workflow",
     "ankyr-designer": "Workflow",
+    "ankyr-character": "Workflow",
     "ankyr-writing": "Workflow",
     "ankyr-python": "Stacks",
     "ankyr-node": "Stacks",

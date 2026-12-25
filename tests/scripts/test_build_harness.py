@@ -540,7 +540,8 @@ def test_codex_manifest_omits_hooks_without_hook_policy(tmp_path: Path) -> None:
 
 
 def test_codex_marketplace_uses_local_sources() -> None:
-    rendered = codex_marketplace(load_marketplace(REPO_ROOT))
+    marketplace = load_marketplace(REPO_ROOT)
+    rendered = codex_marketplace(marketplace)
 
     first = rendered["plugins"][0]  # type: ignore[index]
     assert first["name"] == "ankyr"  # type: ignore[index]
@@ -550,7 +551,12 @@ def test_codex_marketplace_uses_local_sources() -> None:
     }
     assert first["policy"]["installation"] == "AVAILABLE"  # type: ignore[index]
     assert first["policy"]["authentication"] == "ON_INSTALL"  # type: ignore[index]
-    assert len(rendered["plugins"]) == 11  # type: ignore[arg-type]
+    entries = rendered["plugins"]
+    assert isinstance(entries, list)
+    names = [item["name"] for item in entries if isinstance(item, dict)]
+    assert len(names) == len(entries)
+    assert names == list(marketplace.plugin_order)
+    assert "ankyr-character" in names
 
 
 def test_codex_hooks_translate_events_and_resolve_plugin_root(
