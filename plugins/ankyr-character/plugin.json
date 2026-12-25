@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ankyr-character",
+  "version": "1.19.0-rc",
+  "description": "Tools for stylized human and creature modeling, from camera-aware reference studies to anatomy, clothing and mesh review. Includes an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "keywords": [
+    "ankyr",
+    "blender",
+    "character",
+    "anatomy",
+    "sculpting",
+    "skills",
+    "rules",
+    "agents"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Ankyr Character",
+        "shortDescription": "Study reference art, sculpt stylized characters and review 3D form in Blender.",
+        "longDescription": "Tools for stylized human and creature modeling, from camera-aware reference studies to anatomy, clothing and mesh review. Includes an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
+        "developerName": "Guy Erreich"
+      }
+    }
+  }
+}

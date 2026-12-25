@@ -46,6 +46,11 @@
       "description": "Ankyr designer: UI/UX planning with user approach, reasoned hierarchy, and literal screen pictures."
     },
     {
+      "name": "ankyr-character",
+      "source": "./plugins/ankyr-character",
+      "description": "Study reference art, sculpt stylized characters and review 3D form in Blender."
+    },
+    {
       "name": "ankyr-writing",
       "source": "./plugins/ankyr-writing",
       "description": "Ankyr writing: bottom-line-first EPIC, MECE, ASD-STE100 plain English, and medium-aware visuals for replies, messages, commits, PRs, and docs."

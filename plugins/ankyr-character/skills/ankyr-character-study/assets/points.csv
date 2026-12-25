@@ -1,0 +1,7 @@
+point,yaw_deg,u,z,role
+arch,0,30,18,fit
+arch,90,40,18,fit
+arch,45,49.49747,18,test
+hinge,0,55,11,fit
+hinge,90,14,11,fit
+hinge,45,48.79037,10,test

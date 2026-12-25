@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Character</title>
+  <rect width="512" height="512" rx="105" fill="#24292F"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00CDD2"/>
+  <g fill="none" stroke="white" stroke-width="20" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M205 335 171 298 161 217 204 165 308 165 351 217 341 298 307 335 288 351 224 351Z"/>
+    <path d="M205 335 199 365 110 399 100 430H412L402 399 313 365 307 335"/>
+    <path stroke="#00CDD2" stroke-width="15" d="M207 240 237 248 223 304H269 M291 247 309 241"/>
+  </g>
+</svg>

@@ -101,6 +101,18 @@
       "category": "Developer Tools"
     },
     {
+      "name": "ankyr-character",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ankyr-character"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
       "name": "ankyr-writing",
       "source": {
         "source": "local",
