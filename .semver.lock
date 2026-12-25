@@ -1,6 +1,7 @@
-version: 1.18.0-dev
+version: 1.18.1-dev
 source_branch: dev
 target_branch: dev
-target_base_sha: 5907c2480a134c95ca9e9103dfa780e4e745d3f1
-finalized: true
+target_base_sha: 9296bb777f837b81fa04c1436ec2afcedc87c6d1
+finalized: false
 managed_by: auto-semver
+branch_role: release
