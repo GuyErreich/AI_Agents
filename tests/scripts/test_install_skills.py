@@ -253,7 +253,8 @@ def test_real_repo_skills_have_unique_ids() -> None:
     skills = skills_for(REPO_ROOT)
     ids = [skill.skill_id for skill in skills]
     assert len(ids) == len(set(ids))
-    assert len(ids) == 29
+    assert len(ids) == 30
+    assert "ankyr-animation" in ids
 
 
 def test_collect_skills_by_id(tmp_path: Path) -> None:

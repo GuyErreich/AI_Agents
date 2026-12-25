@@ -17,3 +17,4 @@ pluginOrder:
 - ankyr-writing
 - ankyr-cpp
 - ankyr-unreal
+- ankyr-animation

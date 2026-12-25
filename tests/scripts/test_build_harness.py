@@ -550,7 +550,7 @@ def test_codex_marketplace_uses_local_sources() -> None:
     }
     assert first["policy"]["installation"] == "AVAILABLE"  # type: ignore[index]
     assert first["policy"]["authentication"] == "ON_INSTALL"  # type: ignore[index]
-    assert len(rendered["plugins"]) == 11  # type: ignore[arg-type]
+    assert len(rendered["plugins"]) == 12  # type: ignore[arg-type]
 
 
 def test_codex_hooks_translate_events_and_resolve_plugin_root(

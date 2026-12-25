@@ -21,6 +21,7 @@ Plugins:
 - [`plugins/ankyr-writing`](plugins/ankyr-writing) — bottom-line-first writing (EPIC, MECE, ASD-STE100, medium-aware visuals)
 - [`plugins/ankyr-cpp`](plugins/ankyr-cpp) — C++20
 - [`plugins/ankyr-unreal`](plugins/ankyr-unreal) — Unreal Engine 5
+- [`plugins/ankyr-animation`](plugins/ankyr-animation) — character motion, six reviewers and Blender contact checks
 
 ## Install skills in any agent
 
@@ -105,6 +106,7 @@ ln -sfn "$(pwd)/plugins/ankyr-designer" ~/.cursor/plugins/local/ankyr-designer
 ln -sfn "$(pwd)/plugins/ankyr-writing" ~/.cursor/plugins/local/ankyr-writing
 ln -sfn "$(pwd)/plugins/ankyr-cpp" ~/.cursor/plugins/local/ankyr-cpp
 ln -sfn "$(pwd)/plugins/ankyr-unreal" ~/.cursor/plugins/local/ankyr-unreal
+ln -sfn "$(pwd)/plugins/ankyr-animation" ~/.cursor/plugins/local/ankyr-animation
 ```
 
 Reload the Cursor window. The plugins show up as **Ankyr**, **Ankyr Review**, **Ankyr Git**, **Ankyr Authoring**, **Ankyr Python**, **Ankyr Node**, **Ankyr Web**, **Ankyr Designer**, **Ankyr Writing**, **Ankyr C++**, and **Ankyr Unreal**.
@@ -251,6 +253,7 @@ plugins/ankyr-writing/            # writing skill + always-on rule
 evals/ankyr-writing/              # Agent SDK evals for the writing skill (not shipped)
 plugins/ankyr-cpp/                # C++20 skill + rule
 plugins/ankyr-unreal/             # Unreal Engine 5 skill + rule
+plugins/ankyr-animation/          # acting, rigging, motion review and Blender tools
 ```
 
 ## Consuming repos

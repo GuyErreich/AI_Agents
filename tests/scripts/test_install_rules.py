@@ -216,7 +216,7 @@ def test_collect_rules_filters_plugins_and_rejects_unknown() -> None:
 
 def test_real_repo_generated_rules_cover_every_rule() -> None:
     rules = install_rules.collect_rules()
-    assert len(rules) == 29
+    assert len(rules) == 30
     for rule in rules:
         text = rule.source.read_text(encoding="utf-8")
         assert text.endswith("\n")
