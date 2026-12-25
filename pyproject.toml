@@ -1,6 +1,6 @@
 [project]
 name = "ai-agents"
-version = "1.18.0-rc"
+version = "1.18.6-rc"
 description = "Cursor plugin — portable agent skills, rules, and review-loop hooks."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,9 +12,9 @@ dev = [
     "pytest-cov>=5.0",
     "pytest-mock>=3.17.0",
     "pyfakefs>=6.3.2",
-    "ruff>=0.17.7",
-    "ty>=1.4.0",
-    "pyyaml>=6.0.4",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+    "pyyaml>=6.0.5",
 ]
 
 [tool.ruff]
