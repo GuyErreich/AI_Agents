@@ -64,6 +64,11 @@
       "name": "ankyr-unreal",
       "source": "./plugins/ankyr-unreal",
       "description": "Ankyr Unreal Engine 5 skill and glob rule."
+    },
+    {
+      "name": "ankyr-animation",
+      "source": "./plugins/ankyr-animation",
+      "description": "Character acting, body mechanics and rigging with six motion reviewers and a Blender contact checker."
     }
   ]
 }

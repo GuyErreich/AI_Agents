@@ -258,6 +258,7 @@ def test_real_repo_skills_have_unique_ids() -> None:
     }
     assert set(ids) == expected
     assert {
+        "ankyr-animation",
         "ankyr-character-study",
         "ankyr-character-sculpt",
         "ankyr-character-review",

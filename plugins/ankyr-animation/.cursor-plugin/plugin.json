@@ -1,0 +1,23 @@
+{
+  "name": "ankyr-animation",
+  "displayName": "Ankyr Animation",
+  "version": "1.19.1-rc",
+  "description": "Plan and refine character poses, gait, weight transfer, IK/FK, skinning, cloth and armor. Check contacts in Blender and compare motion across camera angles. Install with the Ankyr core plugin.",
+  "author": {
+    "name": "Guy Erreich"
+  },
+  "homepage": "https://github.com/GuyErreich/AI_Agents",
+  "repository": "https://github.com/GuyErreich/AI_Agents",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "animation",
+    "blender",
+    "rigging",
+    "agents",
+    "ankyr"
+  ],
+  "rules": "./rules/",
+  "skills": "./skills/",
+  "agents": "./agents/"
+}

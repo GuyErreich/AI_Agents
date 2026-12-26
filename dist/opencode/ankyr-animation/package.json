@@ -1,0 +1,11 @@
+{
+  "name": "opencode-ankyr-animation",
+  "version": "1.19.1-rc",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

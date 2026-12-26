@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Ankyr Animation</title>
+  <rect width="512" height="512" rx="105" fill="#24292F"/>
+  <path d="M256 41 315 132 256 109 197 132Z" fill="#00CDD2"/>
+  <g transform="translate(23 96) scale(3.5)">
+  <path d="M14 88Q36 17 101 30" stroke="#38BDF8" stroke-width="5" stroke-dasharray="4 10" fill="none"/>
+  <circle cx="83" cy="40" r="10" fill="#F8FAFC"/>
+  <path d="M31 63L51 51 70 55 55 75 82 80 92 104M55 75L40 97 20 93M70 55L87 66 105 53" fill="none" stroke="#5EEAD4" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="55" cy="75" r="6" fill="#F8FAFC"/>
+</g></svg>

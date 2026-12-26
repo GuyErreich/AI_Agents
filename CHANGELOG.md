@@ -1,17 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
-## [1.19.0-rc] - 25-12-2026
+## [1.19.1-rc] - 26-12-2026
 
 ### Features & Enhancements
 - add Ankyr Character for stylized 3D modeling (#243)
-### Infrastructure & Tooling
-- Bump ruff from 0.17.7 to 0.17.8 (#242)
-- Bump actions/upload-pages-artifact from 5.0.0 to 5.0.1 (#241)
-- Bump pyyaml from 6.0.4 to 6.0.5 (#240)
-- Bump the github-codeql-action group across 1 directory with 3 updates (#239)
-- Bump ty from 1.4.0 to 1.5.0 (#238)
-- Bump @opentelemetry/core from 2.2.0 to 2.12.1 in /evals/ankyr-writing in the npm_and_yarn group across 1 directory (#237)
+- add character motion skill and six review agents (#250)
 
 ## License
 This project is licensed under the MIT License.

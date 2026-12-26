@@ -81,6 +81,7 @@ SHELF_BY_PLUGIN: dict[str, str] = {
     "ankyr-web": "Stacks",
     "ankyr-cpp": "Stacks",
     "ankyr-unreal": "Stacks",
+    "ankyr-animation": "Workflow",
 }
 
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z`])")

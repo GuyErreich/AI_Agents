@@ -557,6 +557,7 @@ def test_codex_marketplace_uses_local_sources() -> None:
     assert len(names) == len(entries)
     assert names == list(marketplace.plugin_order)
     assert "ankyr-character" in names
+    assert "ankyr-animation" in names
 
 
 def test_codex_hooks_translate_events_and_resolve_plugin_root(
