@@ -223,6 +223,7 @@ def test_real_repo_generated_rules_cover_every_rule() -> None:
         for rule in path.rglob("*.mdc")
     }
     assert "ankyr-character/ankyr/characters/character-form.md" in expected
+    assert "ankyr-animation/ankyr/games/animation.md" in expected
     assert sorted(rule.rel for rule in rules) == sorted(expected)
     for rule in rules:
         text = rule.source.read_text(encoding="utf-8")
