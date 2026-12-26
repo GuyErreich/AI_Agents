@@ -216,7 +216,15 @@ def test_collect_rules_filters_plugins_and_rejects_unknown() -> None:
 
 def test_real_repo_generated_rules_cover_every_rule() -> None:
     rules = install_rules.collect_rules()
-    assert len(rules) == 30
+    plugins = Path(__file__).resolve().parents[2] / "plugins"
+    expected = {
+        f"{path.parent.name}/{rule.relative_to(path).with_suffix('.md').as_posix()}"
+        for path in plugins.glob("*/rules")
+        for rule in path.rglob("*.mdc")
+    }
+    assert "ankyr-character/ankyr/characters/character-form.md" in expected
+    assert "ankyr-animation/ankyr/games/animation.md" in expected
+    assert sorted(rule.rel for rule in rules) == sorted(expected)
     for rule in rules:
         text = rule.source.read_text(encoding="utf-8")
         assert text.endswith("\n")

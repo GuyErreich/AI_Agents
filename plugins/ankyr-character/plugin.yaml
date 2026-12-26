@@ -1,0 +1,22 @@
+# Shared versions and provider manifests come from the repository build.
+name: ankyr-character
+displayName: Ankyr Character
+summary: Study reference art, sculpt stylized characters and review 3D form in Blender.
+description: Tools for stylized human and creature modeling, from camera-aware reference studies to anatomy, clothing and mesh review. Includes an illustrated fieldbook and three optional reviewers. Install with Ankyr core.
+author:
+  name: Guy Erreich
+homepage: https://github.com/GuyErreich/AI_Agents
+repository: https://github.com/GuyErreich/AI_Agents
+license: MIT
+logo: assets/logo.svg
+keywords:
+- ankyr
+- blender
+- character
+- anatomy
+- sculpting
+- skills
+- rules
+- agents
+requires:
+- ankyr

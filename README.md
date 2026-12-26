@@ -18,10 +18,21 @@ Plugins:
 - [`plugins/ankyr-node`](plugins/ankyr-node) — TypeScript / JavaScript
 - [`plugins/ankyr-web`](plugins/ankyr-web) — UI, UX, React, Three.js
 - [`plugins/ankyr-designer`](plugins/ankyr-designer) — UI/UX design planning (approach, reasons, wireframes)
+- [`plugins/ankyr-character`](plugins/ankyr-character) — stylized 3D character studies, sculpting and review ([illustrated fieldbook](plugins/ankyr-character/skills/ankyr-character-sculpt/assets/character-form-fieldbook.pdf))
 - [`plugins/ankyr-writing`](plugins/ankyr-writing) — bottom-line-first writing (EPIC, MECE, ASD-STE100, medium-aware visuals)
 - [`plugins/ankyr-cpp`](plugins/ankyr-cpp) — C++20
 - [`plugins/ankyr-unreal`](plugins/ankyr-unreal) — Unreal Engine 5
 - [`plugins/ankyr-animation`](plugins/ankyr-animation) — character motion, six reviewers and Blender contact checks
+
+### Character modeling
+
+Choose one character skill for the current pass. The [fieldbook](plugins/ankyr-character/skills/ankyr-character-sculpt/assets/character-form-fieldbook.pdf) includes anatomy diagrams, worked examples and twelve failure diagnoses.
+
+- `ankyr-character-study` compares references and estimates depth from registered orthographic landmarks.
+- `ankyr-character-sculpt` guides shape, attachment and clothing work in Blender.
+- `ankyr-character-review` checks visual evidence and includes a background mesh report.
+
+Use the reference, anatomy or mesh reviewer for an independent critique on request. The plugin provides guidance and local diagnostics. Live editing needs a separate Blender connection.
 
 ## Install skills in any agent
 
@@ -103,6 +114,7 @@ ln -sfn "$(pwd)/plugins/ankyr-python" ~/.cursor/plugins/local/ankyr-python
 ln -sfn "$(pwd)/plugins/ankyr-node" ~/.cursor/plugins/local/ankyr-node
 ln -sfn "$(pwd)/plugins/ankyr-web" ~/.cursor/plugins/local/ankyr-web
 ln -sfn "$(pwd)/plugins/ankyr-designer" ~/.cursor/plugins/local/ankyr-designer
+ln -sfn "$(pwd)/plugins/ankyr-character" ~/.cursor/plugins/local/ankyr-character
 ln -sfn "$(pwd)/plugins/ankyr-writing" ~/.cursor/plugins/local/ankyr-writing
 ln -sfn "$(pwd)/plugins/ankyr-cpp" ~/.cursor/plugins/local/ankyr-cpp
 ln -sfn "$(pwd)/plugins/ankyr-unreal" ~/.cursor/plugins/local/ankyr-unreal
@@ -199,7 +211,7 @@ plugin, or omit the plugin flags if you installed all of them. With
 `ankyr-review` installed, expect exit code 2 if the only issue is the
 unavailable PR review loop described below.
 
-The package registers its supported skills and subagents through the v2 plugin API and connects shell and file hooks to the bundled Python scripts. Explicit-only skills use `autoinvoke: false`. For plugins with always-on rules (`ankyr`, `ankyr-designer`, `ankyr-writing`), add the bundled `instructions.md` to the `instructions` config or merge its content into `AGENTS.md`.
+The package registers its supported skills and subagents through the v2 plugin API and connects shell and file hooks to the bundled Python scripts. Explicit-only skills use `autoinvoke: false`. For plugins with always-on rules (`ankyr`, `ankyr-designer`, `ankyr-character`, `ankyr-writing`), add the bundled `instructions.md` to the `instructions` config or merge its content into `AGENTS.md`.
 
 The PR review loop requires subagent lifecycle hooks that OpenCode v2 lacks. The review package omits the skill and denies attempts to load it from an older standalone install. The doctor reports the path of any such copy that remains discoverable. Local review remains available. The generated `index.ts` also lists the unavailable session-stop hook. Once the packages are published to npm, OpenCode's package installer can consume them as `opencode-<plugin>`.
 
@@ -249,6 +261,7 @@ plugins/ankyr-python/             # Python skill + rule
 plugins/ankyr-node/               # TypeScript/JavaScript skill + rule
 plugins/ankyr-web/                # UI / UX / React / Three.js
 plugins/ankyr-designer/           # UI/UX design planning (agent + skill)
+plugins/ankyr-character/          # character art, sculpting, fieldbook and review
 plugins/ankyr-writing/            # writing skill + always-on rule
 evals/ankyr-writing/              # Agent SDK evals for the writing skill (not shipped)
 plugins/ankyr-cpp/                # C++20 skill + rule
