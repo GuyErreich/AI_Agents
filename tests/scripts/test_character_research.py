@@ -142,6 +142,49 @@ def test_rejects_incomplete_or_unsafe_notes(
     assert list(tmp_path.iterdir()) == [path]
 
 
+@pytest.mark.parametrize(
+    ("query", "lesson"),
+    [
+        ("jaw ear neck attachment", "anatomy/cranial-base"),
+        ("cheek mouth hollow", "anatomy/cheek-mouth"),
+        ("nose tip nostrils", "anatomy/nose"),
+        ("gaze eyelids iris", "anatomy/gaze"),
+        ("muscle belly contraction", "anatomy/muscle"),
+        ("relaxed elbow forearm", "anatomy/arm"),
+        ("fingers webbing glove", "anatomy/hand"),
+        ("pelvis leg length knee", "anatomy/pelvis"),
+        ("hip slant chest balance", "proportions/balance"),
+        ("hock wing membrane", "anatomy/creature"),
+        ("camera yaw projection fit", "perspective/registration-trials"),
+        ("shadow beard crease", "perspective/relief"),
+        ("eight views conflicting angles", "perspective/turnaround"),
+        ("waist taper shirt", "construction/waist"),
+        ("trouser rise inseam tuck", "construction/trousers"),
+        ("shoulder armor yoke anchors", "construction/shoulders"),
+        ("armhole sleeve keeper", "construction/sleeve"),
+        ("pouch holster belt", "construction/carriers"),
+        ("leather panel hem gravity", "construction/panels"),
+        ("lowered hood lining", "construction/cowl"),
+        ("boot foot axis", "anatomy/foot"),
+        ("mask falloff banding", "sculpting/surface"),
+        ("rough hair clumps", "sculpting/stylization"),
+        ("visibility gap leak", "validation/visibility"),
+        ("shape key triangle flips", "validation/controls"),
+        ("saved file reopen handoff", "validation/handoff"),
+    ],
+)
+def test_find_character_lesson(tmp_path: Path, query: str, lesson: str) -> None:
+    """Find a relevant field test without saving a note or seeing a real project."""
+    personal = tmp_path / "personal"
+    result = invoke("library.py", "--library", personal, "find", query, "--limit", "2")
+    assert result.returncode == 0, result.stderr
+    hits = {hit["id"]: hit for hit in json.loads(result.stdout)}
+    match = hits[f"bundled/{lesson}"]
+    assert Path(match["path"]).is_file()
+    assert match["excerpt"].strip()
+    assert not personal.exists()
+
+
 def test_skill_resources_resolve_after_packaging() -> None:
     output = opencode_files(load_plugin(PLUGIN), "1.0.0")
     entry = (SKILL / "SKILL.md").read_text(encoding="utf-8")

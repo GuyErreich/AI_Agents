@@ -9,6 +9,10 @@ Use the host's existing roles when requested. The skill works solo as well. Keep
 | Reviewer | Approved art, comparable proofs and scope. Inspect these independently before the rationale. Stay read-only. | PASS, REVISE or NEED_EVIDENCE per requested check, an observation tied to a view and one next test. |
 | Developer | A specific operation that existing tools cannot perform, with units and an expected result. | Minimal helper or built-in alternative, an isolated known case, a failure case and limitations. No production edits. |
 
+## Example of a handoff
+
+A collar hides the throat. The researcher retrieves `construction/cowl` and asks whether the rim moved inward to conceal a lining gap. The artist holds the head fixed and compares a wider mouth with a longer hidden return. The reviewer inspects the source and unlabelled alternatives at matching scale, identifies the first surface in the opening and checks an elevated reverse angle before reading the explanation. If a narrow gap keeps escaping inspection, the developer can test a visibility helper against an open neck, a deliberate slit and a closed fold. Skip roles whose evidence is already available.
+
 ## Coordination
 
 The coordinator retrieves relevant lessons once and passes the evidence with the assignment. Give the reviewer a fresh context and withhold the artist's preferred conclusion until independent observations exist. A missing picture goes back to the evidence owner. An unresolved factual question goes to one researcher. A repeated measurement gap can justify a developer. No recursive delegation. Avoid background work after the decision is made.

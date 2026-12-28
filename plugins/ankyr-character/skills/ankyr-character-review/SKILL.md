@@ -18,6 +18,8 @@ blender --background --factory-startup --disable-autoexec scene.blend --python-e
 
 On a garment, judge the assembled outline and material behavior from the pictures before reading the proposed explanation. Consult the relevant `ankyr-character-research` entry when available. Compare the predicted fold or edge in a reserved view. Ask for sections through supports and free spans when bulk is disputed. Report silhouette, behavior, static integrity and any motion evidence separately. A clean contact report alone cannot approve a fit.
 
+For a recurring defect, use the relevant `ankyr-character-research` entry to test an alternative after the initial visual read. Check which surface appears inside openings, which controls were tested together and whether the proof represents the reopened revision. State which checks are missing.
+
 ## Review aids
 
 - [Blender operations, deformation and handoff](references/verification.md)

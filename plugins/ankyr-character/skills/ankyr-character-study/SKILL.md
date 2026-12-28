@@ -12,7 +12,7 @@ Use the current brief, approved art and any exclusions. Work in analysis mode un
 3. Trace a few outer contours, contact points and negative spaces. Separate hair from skull, beard from jaw, fabric from limb. Reserve a view or landmark as a check where feasible. Label the tempting alternative explanation for the most ambiguous boundary.
 4. Deliver a compact plan with the three most consequential forms, supporting views, unresolved areas, a conservative first change and a way to disprove it. If asked for options, compare them against the same camera coverage, editability and cost.
 
-For a garment or recurring problem, retrieve the relevant entry from `ankyr-character-research` when available. Mark the support, layer order, held edges, unsupported spans and target outer contour before building inward. Record what is hidden. Ask for missing local evidence first. Take only unresolved factual questions to research.
+For a hidden landmark, conflicting pose, garment or recurring problem, retrieve the relevant entry from `ankyr-character-research` when available. For anatomy, track persistent landmarks separately from sliding silhouettes. For garments, mark the support, layer order, held edges, unsupported spans and target outer contour before building inward. Record what is hidden. Ask for missing local evidence first. Take only unresolved factual questions to research.
 
 ## Working aids
 
