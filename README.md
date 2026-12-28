@@ -29,10 +29,13 @@ Plugins:
 Choose one character skill for the current pass. The [fieldbook](plugins/ankyr-character/skills/ankyr-character-sculpt/assets/character-form-fieldbook.pdf) includes anatomy diagrams, worked examples and twelve failure diagnoses.
 
 - `ankyr-character-study` compares references and estimates depth from registered orthographic landmarks.
+- [`ankyr-character-research`](plugins/ankyr-character/skills/ankyr-character-research/SKILL.md) retrieves tested lessons, investigates unresolved questions and checks garment layers against a silhouette. Includes a local library, a synthetic example and a [four-role workflow](plugins/ankyr-character/skills/ankyr-character-research/references/team.md).
 - `ankyr-character-sculpt` guides shape, attachment and clothing work in Blender.
 - `ankyr-character-review` checks visual evidence and includes a background mesh report.
 
 Use the reference, anatomy or mesh reviewer for an independent critique on request. The plugin provides guidance and local diagnostics. Live editing needs a separate Blender connection.
+
+The research workflow adapts [Matt Pocock’s research skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/research/SKILL.md). Its [MIT notice](plugins/ankyr-character/skills/ankyr-character-research/LICENSE-Matt-Pocock.txt) travels with the skill.
 
 ## Install skills in any agent
 

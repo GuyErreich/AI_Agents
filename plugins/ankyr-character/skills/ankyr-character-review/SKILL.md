@@ -16,6 +16,8 @@ Start read-only. Establish which art, version and output scale count. Read the c
 blender --background --factory-startup --disable-autoexec scene.blend --python-exit-code 1 --python scripts/mesh_report.py -- "Mesh Name"
 ```
 
+On a garment, judge the assembled outline and material behavior from the pictures before reading the proposed explanation. Consult the relevant `ankyr-character-research` entry when available. Compare the predicted fold or edge in a reserved view. Ask for sections through supports and free spans when bulk is disputed. Report silhouette, behavior, static integrity and any motion evidence separately. A clean contact report alone cannot approve a fit.
+
 ## Review aids
 
 - [Blender operations, deformation and handoff](references/verification.md)
