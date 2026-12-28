@@ -12,6 +12,8 @@ Use the current brief, approved art and any exclusions. Work in analysis mode un
 3. Trace a few outer contours, contact points and negative spaces. Separate hair from skull, beard from jaw, fabric from limb. Reserve a view or landmark as a check where feasible. Label the tempting alternative explanation for the most ambiguous boundary.
 4. Deliver a compact plan with the three most consequential forms, supporting views, unresolved areas, a conservative first change and a way to disprove it. If asked for options, compare them against the same camera coverage, editability and cost.
 
+For a garment or recurring problem, retrieve the relevant entry from `ankyr-character-research` when available. Mark the support, layer order, held edges, unsupported spans and target outer contour before building inward. Record what is hidden. Ask for missing local evidence first. Take only unresolved factual questions to research.
+
 ## Working aids
 
 Use [the brief](assets/brief.md) when this needs to persist. With registered level orthographic views only, [fit_views.py](scripts/fit_views.py) reads [example observations](assets/points.csv) and reports coordinates, fit error and held-out predictions. Run with ordinary Python and the CSV path. The example is synthetic. Never pass perspective pixels or silhouette extrema as corresponding points.
