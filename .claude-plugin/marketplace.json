@@ -48,7 +48,7 @@
     {
       "name": "ankyr-character",
       "source": "./plugins/ankyr-character",
-      "description": "Study reference art, sculpt stylized characters and review 3D form in Blender."
+      "description": "Study, research, sculpt and review stylized characters in Blender."
     },
     {
       "name": "ankyr-writing",

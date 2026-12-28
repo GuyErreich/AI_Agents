@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ankyr-character",
-  "version": "1.19.1-rc",
-  "description": "Tools for stylized human and creature modeling, from camera-aware reference studies to anatomy, clothing and mesh review. Includes an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
+  "version": "1.19.3-rc",
+  "description": "Compare reference art, find evidence for anatomy and material choices, fit clothing and review stylized characters. Includes a searchable library, garment measurements, an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
   "author": {
     "name": "Guy Erreich"
   },
@@ -14,6 +14,8 @@
     "blender",
     "character",
     "anatomy",
+    "clothing",
+    "research",
     "sculpting",
     "skills",
     "rules",
@@ -23,8 +25,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Ankyr Character",
-        "shortDescription": "Study reference art, sculpt stylized characters and review 3D form in Blender.",
-        "longDescription": "Tools for stylized human and creature modeling, from camera-aware reference studies to anatomy, clothing and mesh review. Includes an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
+        "shortDescription": "Study, research, sculpt and review stylized characters in Blender.",
+        "longDescription": "Compare reference art, find evidence for anatomy and material choices, fit clothing and review stylized characters. Includes a searchable library, garment measurements, an illustrated fieldbook and three optional reviewers. Install with Ankyr core.",
         "developerName": "Guy Erreich"
       }
     }
