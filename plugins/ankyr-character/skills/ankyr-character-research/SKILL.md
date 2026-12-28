@@ -1,6 +1,6 @@
 ---
 name: ankyr-character-research
-description: Retrieve character modeling lessons, investigate an unresolved reference or technique, and measure garment layers. Use before fitting cloth, leather or armor, when prior edits stall, or for a focused anatomy, projection or Blender question.
+description: Retrieve character modeling lessons, investigate an unresolved reference or technique, and measure garment layers. Use for anatomy, facial planes, pose, projection, garment construction, repeated sculpting mistakes or a Blender verification question.
 ---
 
 # Research a character decision
@@ -14,6 +14,7 @@ Follow project instructions, approved art, edit permissions and revision policy.
 Identify the decision, visible landmark, current explanation and a competing explanation. Read the relevant entry below and search accepted local lessons before proposing a change. In a team, the coordinator can supply the result once. Run from this skill directory with Python 3.12+.
 
 ```sh
+python scripts/library.py find cheek mouth hollow
 python scripts/library.py find hood leather shoulder
 python scripts/layers.py assets/shoulders.csv
 ```
@@ -27,6 +28,16 @@ python scripts/layers.py assets/shoulders.csv
 | What changes under load | [Fabric](references/knowledge/materials/fabric.md), [leather](references/knowledge/materials/leather.md), [metal](references/knowledge/materials/metal.md), [padding](references/knowledge/materials/padding.md) |
 | How pieces connect | [Garments and hoods](references/knowledge/construction/garments.md), [armor](references/knowledge/construction/armor.md), [footwear](references/knowledge/construction/footwear.md), [straps and accessories](references/knowledge/construction/accessories.md) |
 | How to test a correction | [Reversible construction](references/knowledge/sculpting/prototype.md), [sections and acceptance](references/knowledge/validation/sections.md), [recurring mistakes](references/knowledge/mistakes/lessons-learned.md) |
+| How much detail now | [Style, silhouette and hair](references/knowledge/sculpting/stylization.md), [brush width and edge artifacts](references/knowledge/sculpting/surface.md) |
+| Which image to trust | [Comparable turns and options](references/knowledge/perspective/turnaround.md), [fit and predict a camera](references/knowledge/perspective/registration-trials.md), [shadows and crease transfer](references/knowledge/perspective/relief.md) |
+| Portrait structure | [Jaw, ear and neck](references/knowledge/anatomy/cranial-base.md), [cheek, mouth and chin](references/knowledge/anatomy/cheek-mouth.md), [tip and nostrils](references/knowledge/anatomy/nose.md), [eyes and expression](references/knowledge/anatomy/gaze.md) |
+| Build and stance | [Muscle and individual build](references/knowledge/anatomy/muscle.md), [hip shift and support](references/knowledge/proportions/balance.md), [nonhuman limbs and wings](references/knowledge/anatomy/creature.md) |
+| Which joint to move | [Shoulder to wrist](references/knowledge/anatomy/arm.md), [fingers under a glove](references/knowledge/anatomy/hand.md), [seat and leg length](references/knowledge/anatomy/pelvis.md), [foot axis and boot fit](references/knowledge/anatomy/foot.md) |
+| Where the cut changes | [Waist taper and hidden layers](references/knowledge/construction/waist.md), [rise and tuck](references/knowledge/construction/trousers.md), [armhole, roll and quilting](references/knowledge/construction/sleeve.md) |
+| What carries the load | [Cap anchors](references/knowledge/construction/shoulders.md), [belts and pouches](references/knowledge/construction/carriers.md), [panels and tails](references/knowledge/construction/panels.md), [scarf and lowered hood](references/knowledge/construction/cowl.md) |
+| What a clean render can hide | [Visibility and leaks](references/knowledge/validation/visibility.md), [control mixes and triangles](references/knowledge/validation/controls.md), [live state and saved proof](references/knowledge/validation/handoff.md) |
+
+Start with the most specific entry. These are working hypotheses and repeatable checks. Examples illustrate the method. Refit thresholds and landmarks to the approved art. A later design choice can rule out an earlier construction without ruling it out for every character.
 
 ## Close a gap
 

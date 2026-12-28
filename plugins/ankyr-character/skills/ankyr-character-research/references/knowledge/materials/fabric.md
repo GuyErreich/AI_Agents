@@ -9,3 +9,5 @@ Topics: cloth fabric drape bending tension compression shear wrinkles soft scarf
 **Compare.** Use the same cut, span, supports and camera on two small test strips or rough sculpts. Change one property. A more bend-resistant trial should generally favor broader turns at the same scale. If the crest height responds mainly to extra length, revisit the pattern. If changing the underlayer fixes the height, keep that separate from the fabric choice.
 
 Check crest, hollow and termination in a second light and an oblique view. Preserve a few silhouette-defining folds in stylized work. A narrow crease with no support or compression needs another explanation. Keep stepped hems distinct from thickened entire sheets.
+
+**Read stiffness before surface detail.** Try the same bent sleeve and fitted outer panel in one neutral clay. Let extra shirt length gather at a keeper. For formed leather, carry a longer chest plane into one short break where the belt arrests it. Compare their different turn radii under reversed light. A soft leather design may call for the opposite result. Stiffness, available length and edge construction can all change the fold. Change them separately.

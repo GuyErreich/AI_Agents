@@ -1,0 +1,13 @@
+# Verify the saved version and carry a lesson forward
+
+Topics: live Blender MCP handoff save reopen rollback stale proof evidence reviewer artist research developer tool extensions scripts add-on monitor
+
+**Before work.** Match the live file, scene, frame, state and visible objects to the authorized revision and protected baseline. Distinguish a stale monitor or a background process from the live editor. On a mismatch pause edits and recheck identity. Preserve existing unsaved work. Follow the requested scope. A read-only review leaves the model and live viewport untouched. Use the project's save and revision policy.
+
+**A controlled comparison.** Record one failure view and one reserved view, expected direction, competing cause and rollback before editing. Show the current art beside both actual states. Confirm the images represent the intended keys, camera and light. If a deliberate light reversal produces identical outputs, check capture freshness before trusting it. Restore visibility and presentation settings after diagnosis. Review the dressed image independently of the maker’s explanation.
+
+**The window looks right but the save is old.** A scripted coordinate change can leave a misleading clean indicator. When saving is authorized, read back changed coordinates and values, save explicitly to the approved destination and inspect a separately reopened copy in an isolated process. Check the expected displacement, unaffected objects, active keys and the failing mix at declared tolerance. Match proofs to that revision using output identities and times. Distinguish disabled drivers, failed evaluation and a stale render. Report unverified persistence if readback is unavailable.
+
+**When a tool is worth building.** Prefer built-in sections, masks, Face Sets, shape keys and modifier comparisons. For a repeated blind spot define the missing measurement, input space and expected failure first. A small offline helper should identify the object, view and failing setting on a known-good sample, a known-bad sample and missing data. Check maintenance, supported versions, dependencies and file, process and network access before proposing an extension. Try unfamiliar tools away from production.
+
+**Handoff.** Preserve the failed assumption, rejected trial, smallest successful change, remaining contradiction, restoring values and next disproof. Keep local paths, images and exact proportions private. A preference selects one design. For the shared library extract the underlying decision test, a counterexample and a reproducible generic example. Replace superseded advice in future lookups without erasing the history of why it failed.

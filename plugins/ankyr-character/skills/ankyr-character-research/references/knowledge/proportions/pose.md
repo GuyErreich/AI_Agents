@@ -8,4 +8,6 @@ Record head height with and without hair. Compare shoulder span, belt height, el
 
 **Cross-check.** With a bent arm, compare projected shoulder–elbow and elbow–wrist segments instead of one shoulder–wrist chord. A 100-unit segment tipped 30° out of a level image plane projects to about 86.6 units under orthographic projection (100 × cos 30°). Rotating it can resolve a length error. Reserve a profile to test that possibility. A hanging sleeve edge and a trouser crotch are uncertain joint markers.
 
-Keep a design pose and a possible rig reference distinct. Check the requested pose first and record which joint limits remain untested.
+**Count like with like.** Divide hair-to-sole height by hair-to-chin height for the dressed read. For the underlying figure divide skull-to-foot height by skull-to-chin height. Keep a common vertical axis and a comparable stance. A hairstyle can change the first count alone. Neither count certifies a forearm length. Recheck the endpoints at both ends of each link.
+
+**Separate three poses.** Preserve the design stance for comparison. A relaxed A-pose study can expose the flank, palms and inner arm. A horizontal T-pose can reveal shoulder and armpit constraints. Use the actual skeleton requirements to select a later rest pose. If testing a bend is in scope, check the transition as well as the extreme. Compare local edge lengths against rest and inspect the most stretched patches. A crossing-free armpit can still stretch into a strip. Leave retopology, weights and corrective shapes for the appropriate stage.
